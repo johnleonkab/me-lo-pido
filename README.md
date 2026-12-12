@@ -1,9 +1,13 @@
-# 🎁 Me lo pido
+# Me lo pido
 
-Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, El Corte Inglés (o cualquier tienda) y obtiene un tablero público: **«Wishlist de {nombre}»** en `/u/{usuario}`.
+Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, El Corte Inglés (o cualquier tienda) y obtiene su lista: **«Wishlist de {nombre}»** en `/u/{usuario}`. Sirve para cualquier ocasión, todo el año.
 
-- **Cualquiera** (con o sin sesión) ve los tableros y cuánta gente se ha apuntado a regalar cada cosa.
-- **Para apuntarse** («Quiero regalarlo») hay que entrar con Google. No se muestra quién se ha apuntado, solo cuántos.
+- **Visibilidad**, la elige el dueño desde su lista:
+  - **Privada** (por defecto en cuentas nuevas): solo la ve su dueño.
+  - **Con enlace**: la ve quien tenga el enlace; no sale en la portada. Las listas creadas antes de existir esta opción quedaron así.
+  - **Pública**: además sale en «Tableros públicos» de la portada.
+- Quien puede ver una lista (con o sin sesión) ve cuánta gente se ha apuntado a regalar cada cosa.
+- **Para apuntarse** («Me apunto») hay que entrar con Google. No se muestra quién se ha apuntado, solo cuántos.
 - El dueño no puede apuntarse a sus propios deseos.
 
 ## Estructura

@@ -3,35 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Me lo pido · Tu lista de regalos de Navidad</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>Me lo pido · Listas de deseos para compartir</title>
+  <meta name="description" content="Pega enlaces de cualquier tienda, comparte tu lista y deja que tus amigos se apunten a lo que quieren regalarte.">
+  <meta name="theme-color" content="#f6f0e4">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <canvas id="snow" aria-hidden="true"></canvas>
+  <a class="skip" href="#app">Saltar al contenido</a>
 
-  <header class="topbar">
-    <a href="/" class="brand" data-link>
-      <span class="brand-icon">🎁</span>
-      <span>Me lo <em>pido</em></span>
+  <header class="masthead">
+    <a href="/" class="brand" data-link aria-label="Me lo pido, inicio">
+      <span class="brand-mark" aria-hidden="true"><i class="dot"></i><i class="tri"></i></span>
+      <span class="brand-word">Me lo pido</span>
     </a>
-    <nav id="nav"></nav>
+    <nav id="nav" aria-label="Cuenta"></nav>
   </header>
 
-  <main id="app" class="container"></main>
+  <main id="app"></main>
 
-  <footer class="footer">Hecho con 🎁 y mucho turrón · <span id="countdown-footer"></span></footer>
+  <footer class="colophon">
+    <span class="colophon-mark">Me lo pido</span>
+    <span>Listas de deseos para compartir con quien quieras.</span>
+  </footer>
 
-  <!-- Modal de acceso: solo Google -->
-  <dialog id="auth-dialog">
+  <dialog id="auth-dialog" aria-labelledby="auth-title" data-impeccable-ignore="hard-offset-shadow">
     <div class="auth-box">
-      <button type="button" class="close" data-close aria-label="Cerrar">×</button>
-      <div class="auth-icon">🎅</div>
-      <h2>Entra en tu wishlist</h2>
-      <p id="auth-reason" class="muted">Usa tu cuenta de Google. Si es tu primera vez, te creamos la wishlist al momento.</p>
+      <button type="button" class="icon-btn close" data-close aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <h2 id="auth-title" class="ink-title">Entra</h2>
+      <p id="auth-reason">Usa tu cuenta de Google. Si es tu primera vez, te creamos la lista al momento.</p>
       <div id="google-btn" class="google-btn"></div>
       <p id="auth-error" class="error" role="alert"></p>
       <p class="fine">Solo usamos tu nombre y tu email para identificarte. Nadie verá tu email.</p>

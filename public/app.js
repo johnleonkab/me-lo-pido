@@ -1,3 +1,5 @@
+// Me lo pido — cliente (sin framework)
+
 // ---------- estado y utilidades ----------
 const state = { user: null };
 const $app = document.getElementById('app');
@@ -17,6 +19,30 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Iconos dibujados a mano: un solo trazo, mismo grosor
+const ICONS = {
+  out: 'M9 5h10v10M19 5 6 18',
+  share: 'M12 15V4M7 9l5-5 5 5M5 13v7h14v-7',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5 10 17 19 7',
+  arrow: 'M4 12h15M13 6l6 6-6 6',
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', ICONS[name]);
+  svg.append(p);
+  return svg;
+}
+
+/** Titular en dos tintas: la rosa va desregistrada por detrás. */
+const overprint = (text, cls = '') => h('span', { class: `overprint ${cls}`, 'data-ink': text }, text);
+
+/** Formas recortadas de la tirada. */
+const shape = (kind, style = '') => h('i', { class: `shape ${kind}`, style, 'aria-hidden': 'true' });
+
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, {
     method,
@@ -25,7 +51,7 @@ async function api(path, { method = 'GET', body } = {}) {
     credentials: 'same-origin',
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Algo ha fallado'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Algo ha fallado. Prueba otra vez.'), { status: res.status });
   return data;
 }
 
@@ -33,27 +59,18 @@ let toastTimer;
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
 }
 
 const safeUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol) ? u : null; } catch { return null; } };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const myListPath = () => `/u/${encodeURIComponent(state.user.username)}`;
 
-function daysToChristmas() {
-  const now = new Date();
-  let xmas = new Date(now.getFullYear(), 11, 25);
-  if (now > new Date(now.getFullYear(), 11, 25, 23, 59)) xmas = new Date(now.getFullYear() + 1, 11, 25);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((xmas - today) / 864e5);
-}
-function countdownText() {
-  const d = daysToChristmas();
-  return d === 0 ? '¡Feliz Navidad! 🎅' : d === 1 ? 'Falta 1 día para Navidad' : `Faltan ${d} días para Navidad`;
-}
-
-function interestText(n) {
-  if (!n) return 'Nadie se ha apuntado todavía';
-  return n === 1 ? '1 persona quiere regalarlo' : `${n} personas quieren regalarlo`;
-}
+const VISIBILITY = {
+  private: { label: 'Privada', help: 'Solo la ves tú.' },
+  link: { label: 'Con enlace', help: 'La ve quien tenga el enlace. No sale en la portada.' },
+  public: { label: 'Pública', help: 'Sale en la portada y la puede ver cualquiera.' },
+};
 
 // ---------- navegación ----------
 function navigate(path) {
@@ -72,257 +89,346 @@ function renderNav() {
   $nav.replaceChildren();
   if (state.user) {
     $nav.append(
-      safeUrl(state.user.avatar) && h('img', { class: 'avatar', src: state.user.avatar, alt: '', referrerPolicy: 'no-referrer' }),
-      h('span', { class: 'hello' }, `Hola, ${state.user.display_name} 👋`),
-      h('a', { class: 'btn btn-gold btn-sm', href: `/u/${encodeURIComponent(state.user.username)}`, 'data-link': '' }, '🎁 Mi wishlist'),
-      h('button', { class: 'btn btn-ghost btn-sm', onclick: logout }, 'Salir'),
+      h('a', { class: 'who', href: myListPath(), 'data-link': '' },
+        safeUrl(state.user.avatar) && h('img', { class: 'avatar', src: state.user.avatar, alt: '', referrerPolicy: 'no-referrer' }),
+        h('span', { class: 'name' }, 'Mi lista')),
+      h('button', { class: 'text-btn', onclick: logout }, 'Salir'),
     );
   } else {
-    $nav.append(
-      h('button', { class: 'btn btn-primary btn-sm', onclick: () => openAuth() }, 'Entrar con Google'),
-    );
+    $nav.append(h('button', { class: 'btn line small', onclick: () => openAuth() }, 'Entrar'));
   }
 }
 
 async function render() {
   renderNav();
-  document.getElementById('countdown-footer').textContent = countdownText();
   const m = location.pathname.match(/^\/u\/([^/]+)\/?$/);
   window.scrollTo({ top: 0 });
-  if (m) return renderWishlist(decodeURIComponent(m[1]));
+  if (m) {
+    let username;
+    try { username = decodeURIComponent(m[1]); } catch { username = m[1]; }
+    return renderWishlist(username);
+  }
   return renderHome();
 }
 
 // ---------- portada ----------
 async function renderHome() {
-  document.title = 'Me lo pido 🎁 Tu lista de regalos de Navidad';
+  document.title = 'Me lo pido · Listas de deseos para compartir';
   const cta = state.user
-    ? h('a', { class: 'btn btn-primary', href: `/u/${encodeURIComponent(state.user.username)}`, 'data-link': '' }, '🎁 Ir a mi wishlist')
-    : h('button', { class: 'btn btn-primary', onclick: () => openAuth() }, '🎁 Crear mi wishlist');
+    ? h('a', { class: 'btn pink', href: myListPath(), 'data-link': '' }, 'Ir a mi lista', icon('arrow'))
+    : h('button', { class: 'btn pink', onclick: () => openAuth() }, 'Crear mi lista', icon('arrow'));
 
-  const boards = h('div', { class: 'boards' }, h('p', { class: 'loading' }, 'Cargando…'));
+  const boards = h('div', { class: 'boards' });
+  const publicSection = h('section', { class: 'section', 'aria-labelledby': 'tableros' },
+    h('div', { class: 'section-head' },
+      h('h2', { class: 'ink-title', id: 'tableros' }, overprint('Tableros públicos')),
+      h('p', {}, 'Listas que sus dueños han decidido publicar. Las demás solo se ven con su enlace.')),
+    boards);
+
   $app.replaceChildren(
     h('section', { class: 'hero' },
-      h('div', { class: 'countdown' }, '⏳ ', countdownText()),
-      h('h1', {}, 'Pide tus regalos ', h('span', {}, 'sin pistas'), ' y sin repetidos'),
-      h('p', {}, 'Pega enlaces de Amazon, Decathlon, El Corte Inglés o cualquier tienda. Comparte tu wishlist y deja que tu familia y amigos se apunten a lo que quieren regalarte.'),
-      h('div', { class: 'actions' }, cta,
-        h('a', { class: 'btn btn-ghost', href: '#wishlists' }, 'Ver wishlists')),
-    ),
-    h('section', { class: 'steps' },
-      h('div', { class: 'step' }, h('b', {}, '🔗'), h('p', {}, 'Pega el enlace del producto: sacamos foto, nombre y precio solos.')),
-      h('div', { class: 'step' }, h('b', {}, '📜'), h('p', {}, 'Tu tablero queda publicado como «Wishlist de tu nombre».')),
-      h('div', { class: 'step' }, h('b', {}, '🙋'), h('p', {}, 'Quien quiera regalarte algo se apunta, y todos ven cuánta gente hay interesada.')),
-    ),
-    h('h2', { class: 'section-title', id: 'wishlists' }, '🎄 Wishlists publicadas'),
-    boards,
+      h('div', {},
+        h('h1', { class: 'ink-title' },
+          h('span', { class: 'line' }, overprint('Pide')),
+          h('span', { class: 'line pink-ink' }, 'sin pistas.'),
+          h('span', { class: 'line' }, overprint('Regala')),
+          h('span', { class: 'line pink-ink' }, 'sin repetir.')),
+        h('p', { class: 'lead' }, 'Pega enlaces de Amazon, Decathlon, El Corte Inglés o cualquier tienda. Comparte tu lista y deja que se apunten a lo que quieren regalarte, sin que sepas quién.'),
+        h('div', { class: 'actions' }, cta,
+          h('a', { class: 'text-btn', href: '#tableros' }, 'Ver tableros públicos'))),
+      specimen()),
+    h('section', { class: 'band inked', 'aria-label': 'Cómo funciona' },
+      h('div', { class: 'band-inner' },
+        h('div', { class: 'step' }, h('b', {}, 'Pega el enlace'), h('p', {}, 'Sacamos solos la foto, el nombre y el precio del producto.')),
+        h('div', { class: 'step' }, h('b', {}, 'Comparte'), h('p', {}, 'Tu lista es privada hasta que decidas: con enlace o pública.')),
+        h('div', { class: 'step' }, h('b', {}, 'Se apuntan'), h('p', {}, 'Cada deseo muestra cuánta gente quiere regalarlo. Nunca quién.')))),
+    publicSection,
   );
 
   try {
     const { wishlists } = await api('/api/wishlists');
-    boards.replaceChildren();
     if (!wishlists.length) {
-      boards.replaceWith(h('div', { class: 'empty' }, h('b', {}, '⛄'), 'Aún no hay ninguna wishlist. ¡Sé el primero en crear la tuya!'));
+      boards.replaceWith(h('div', { class: 'empty' }, shape('sun'),
+        h('h2', { class: 'ink-title' }, overprint('Aún no hay tableros')),
+        h('p', {}, 'Cuando alguien publique su lista, aparecerá aquí. La tuya también puede: elige «Pública» en tu lista.')));
       return;
     }
     for (const w of wishlists) {
       boards.append(h('a', { class: 'board', href: `/u/${encodeURIComponent(w.username)}`, 'data-link': '' },
+        h('div', { class: 'cover' }, cover(w.cover)),
         h('h3', {}, `Wishlist de ${w.display_name}`),
-        h('div', { class: 'meta' },
-          h('span', {}, `🎁 ${w.items} ${w.items === 1 ? 'deseo' : 'deseos'}`),
-          h('span', {}, `🙋 ${w.interests} ${w.interests === 1 ? 'apuntado' : 'apuntados'}`)),
-      ));
+        h('div', { class: 'meta' }, `${plural(w.items, 'deseo', 'deseos')} · ${plural(w.interests, 'apuntado', 'apuntados')}`)));
     }
   } catch (err) { boards.replaceChildren(h('p', { class: 'error' }, err.message)); }
 }
 
-// ---------- wishlist ----------
+/** Ejemplo ilustrativo del mecanismo (datos de muestra). */
+function specimen() {
+  const tally = h('div', { class: 'tally has' }, h('span', { class: 'n' }, '3'), 'personas quieren regalarlo');
+  return h('div', { class: 'specimen', 'aria-hidden': 'true' },
+    shape('sun'), shape('wedge'),
+    h('article', { class: 'sheet' },
+      h('div', { class: 'pic' }, giftArt()),
+      h('div', { class: 'sheet-body' },
+        h('div', { class: 'sheet-top' }, h('span', { class: 'store' }, 'Cualquier tienda')),
+        h('h3', {}, 'Lo que te haga ilusión'),
+        tally)),
+    h('span', { class: 'specimen-tag' }, 'Ejemplo'));
+}
+
+/** Ilustración del ejemplo: un regalo impreso en tres tintas que se solapan. */
+function giftArt() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 120');
+  svg.setAttribute('class', 'gift');
+  svg.setAttribute('aria-hidden', 'true');
+  const parts = [
+    ['rect', { x: 16, y: 50, width: 88, height: 60, fill: '#ffd22a' }],
+    ['rect', { x: 10, y: 36, width: 100, height: 20, fill: '#ff3ea5' }],
+    ['rect', { x: 52, y: 36, width: 18, height: 74, fill: '#1e4fff' }],
+    ['path', { d: 'M61 36c-6-14-26-22-30-12-3 8 14 12 30 12zm0 0c6-14 26-22 30-12 3 8-14 12-30 12z', fill: 'none', stroke: '#1e4fff', 'stroke-width': 7, 'stroke-linejoin': 'round' }],
+  ];
+  for (const [tag, attrs] of parts) {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.setAttribute('class', 'ink');
+    svg.append(el);
+  }
+  return svg;
+}
+
+const formatPrice = (p) => (/^\d+([.,]\d+)?$/.test(String(p).trim()) ? `${String(p).trim()} €` : String(p).replace(/\s*€/, ' €'));
+
+function placeholder() {
+  return h('div', { class: 'placeholder', 'aria-hidden': 'true' }, shape('sun'), shape('peak'));
+}
+
+function cover(src) {
+  if (!safeUrl(src)) return placeholder();
+  const img = h('img', { src, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.replaceWith(placeholder()));
+  return img;
+}
+
+// ---------- tablero de una lista ----------
 async function renderWishlist(username) {
-  $app.replaceChildren(h('p', { class: 'loading' }, 'Abriendo el saco de Papá Noel… 🎅'));
+  $app.replaceChildren(h('p', { class: 'loading' }, 'Imprimiendo…'));
   let data;
   try { data = await api(`/api/wishlists/${encodeURIComponent(username)}`); }
   catch (err) {
-    $app.replaceChildren(h('div', { class: 'empty', style: 'margin-top:40px' }, h('b', {}, '🦌'), err.message,
+    document.title = 'Lista no encontrada · Me lo pido';
+    $app.replaceChildren(h('div', { class: 'empty' }, shape('sun'),
+      h('h2', { class: 'ink-title' }, overprint('No está')),
+      h('p', {}, `${err.message} Si te han pasado el enlace, pide que la cambien a «Con enlace».`),
       h('p', {}, h('a', { href: '/', 'data-link': '' }, 'Volver a la portada'))));
     return;
   }
   const { owner, isOwner, items } = data;
-  document.title = `Wishlist de ${owner.display_name} · Me lo pido 🎁`;
+  let visibility = data.visibility;
+  document.title = `Wishlist de ${owner.display_name} · Me lo pido`;
 
-  const head = h('div', { class: 'wl-head' },
-    h('div', {},
-      h('h1', {}, 'Wishlist de ', h('span', {}, owner.display_name)),
-      h('p', {}, isOwner
-        ? 'Este es tu tablero público. Comparte el enlace con quien quieras.'
-        : '¿Quieres regalar algo? Apúntate y los demás verán que hay alguien interesado.')),
-    h('button', { class: 'btn btn-gold', onclick: () => share(owner) }, '🔗 Compartir'),
-  );
+  const interested = items.reduce((n, i) => n + (i.interest_count > 0 ? 1 : 0), 0);
+  const plate = h('section', { class: 'plate inked' },
+    shape('sun'), shape('peak'),
+    h('div', { class: 'plate-inner' },
+      h('h1', { class: `ink-title${owner.display_name.length > 14 ? ' xlong' : owner.display_name.length > 8 ? ' long' : ''}` },
+        h('span', { class: 'kick' }, 'Wishlist de'),
+        overprint(owner.display_name)),
+      h('div', { class: 'plate-meta' },
+        h('span', { class: 'count' }, `${plural(items.length, 'deseo', 'deseos')} · ${interested} con gente apuntada`),
+        h('button', { class: 'btn small', onclick: () => share(owner, visibility) }, icon('share'), 'Compartir'))));
 
-  const grid = h('div', { class: 'items' });
-  const children = [head];
-  if (isOwner) children.push(addPanel(() => renderWishlist(username)));
+  const children = [plate];
+  if (isOwner) {
+    children.push(h('section', { class: 'tools', 'aria-label': 'Tu lista' },
+      visibilityTool(visibility, (v) => { visibility = v; }),
+      addTool(() => renderWishlist(username))));
+  }
+
   if (!items.length) {
-    children.push(h('div', { class: 'empty' }, h('b', {}, '🎁'),
-      isOwner ? 'Tu wishlist está vacía. Pega arriba el enlace de algo que te haga ilusión.'
-        : `${owner.display_name} todavía no ha añadido ningún deseo.`));
+    children.push(h('div', { class: 'empty' }, shape('sun'),
+      h('h2', { class: 'ink-title' }, overprint(isOwner ? 'Tu lista está en blanco' : 'Todavía nada')),
+      h('p', {}, isOwner
+        ? 'Pega arriba el enlace de algo que te haga ilusión. Funciona con casi cualquier tienda.'
+        : `${owner.display_name} todavía no ha añadido ningún deseo.`)));
   } else {
-    for (const it of items) grid.append(itemCard(it, isOwner, () => renderWishlist(username)));
-    children.push(grid);
+    children.push(h('section', { class: 'sheets', 'aria-label': 'Deseos' },
+      items.map((it) => sheet(it, isOwner, () => renderWishlist(username)))));
   }
   $app.replaceChildren(...children);
 }
 
-function thumb(src) {
-  const box = h('div', { class: 'thumb' });
-  const ph = () => box.replaceChildren(h('span', { class: 'ph' }, '🎁'));
-  if (safeUrl(src)) {
-    box.append(h('img', { src, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: ph }));
-  } else ph();
-  return box;
+function visibilityTool(current, onChange) {
+  const help = h('p', {}, VISIBILITY[current]?.help || '');
+  const group = h('div', { class: 'vis', role: 'radiogroup', 'aria-label': 'Quién puede ver tu lista' });
+  for (const [value, { label, help: text }] of Object.entries(VISIBILITY)) {
+    const input = h('input', { type: 'radio', name: 'visibility', value, checked: value === current });
+    input.addEventListener('change', async () => {
+      const prev = current;
+      help.textContent = text;
+      try {
+        await api('/api/me/visibility', { method: 'POST', body: { visibility: value } });
+        current = value; onChange(value);
+        toast(value === 'private' ? 'Ahora tu lista es privada.' : value === 'link' ? 'Ahora la ve quien tenga el enlace.' : 'Tu lista sale en la portada.');
+      } catch (err) {
+        toast(err.message);
+        group.querySelector(`input[value="${prev}"]`).checked = true;
+        help.textContent = VISIBILITY[prev].help;
+      }
+    });
+    group.append(h('label', {}, input, h('span', {}, h('b', {}, label), h('small', {}, text))));
+  }
+  return h('div', { class: 'tool' }, h('h2', {}, 'Quién la ve'), help, group);
 }
 
-function itemCard(it, isOwner, refresh) {
+function sheet(it, isOwner, refresh) {
   const link = safeUrl(it.url);
-  const interest = h('div', { class: 'interest' });
-  const setInterest = (n) => {
-    interest.classList.toggle('has', n > 0);
-    interest.replaceChildren(h('span', { class: 'count' }, n > 0 ? '🙋' : '🕯️'), interestText(n));
+  const tally = h('div', { class: 'tally' });
+  const paintTally = (n, bump) => {
+    tally.classList.toggle('has', n > 0);
+    tally.classList.toggle('bump', Boolean(bump));
+    tally.replaceChildren(h('span', { class: 'n' }, String(n)),
+      n === 0 ? 'Nadie se ha apuntado' : n === 1 ? 'persona quiere regalarlo' : 'personas quieren regalarlo');
   };
-  setInterest(it.interest_count);
+  paintTally(it.interest_count);
 
-  const actions = h('div', { class: 'item-actions' });
+  const shop = link && h('a', { class: 'shop', href: link, target: '_blank', rel: 'noopener noreferrer' },
+    'Ver en la tienda', icon('out'));
+  const actions = h('div', { class: 'sheet-actions' });
+
   if (isOwner) {
-    actions.append(
-      link && h('a', { class: 'btn btn-outline btn-sm', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Ver en tienda ↗'),
-      h('button', {
-        class: 'link-btn', onclick: async () => {
-          if (!confirm(`¿Quitar «${it.title}» de tu wishlist?`)) return;
-          try { await api(`/api/items/${it.id}`, { method: 'DELETE' }); toast('Deseo eliminado'); refresh(); }
-          catch (err) { toast(err.message); }
-        },
-      }, 'Eliminar'),
-    );
+    const askRemove = () => {
+      const no = h('button', { class: 'text-btn', type: 'button' }, 'No');
+      const yes = h('button', { class: 'btn small pink', type: 'button' }, 'Sí, quitar');
+      const box = h('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirmar' }, '¿Quitar este deseo?', yes, no);
+      no.addEventListener('click', () => { box.replaceWith(row); row.querySelector('.text-btn').focus(); });
+      yes.addEventListener('click', async () => {
+        yes.disabled = true;
+        try { await api(`/api/items/${it.id}`, { method: 'DELETE' }); toast('Deseo quitado.'); refresh(); }
+        catch (err) { toast(err.message); yes.disabled = false; }
+      });
+      row.replaceWith(box); yes.focus();
+    };
+    const row = h('div', { class: 'owner-row' }, shop || '', h('button', { class: 'text-btn', type: 'button', onclick: askRemove }, 'Quitar'));
+    actions.append(row);
   } else {
-    const btn = h('button', { class: 'btn btn-sm' });
+    const btn = h('button', { class: 'btn small' });
     const paint = (mine) => {
-      btn.className = `btn btn-sm ${mine ? 'btn-done' : 'btn-primary'}`;
-      btn.textContent = mine ? '✓ Te has apuntado' : '🎁 Quiero regalarlo';
-      btn.title = mine ? 'Pulsa para desapuntarte' : '';
+      btn.className = mine ? 'btn small line' : 'btn small';
+      btn.replaceChildren(...(mine ? [icon('check'), 'Te apuntaste'] : ['Me apunto']));
+      btn.setAttribute('aria-pressed', String(Boolean(mine)));
+      btn.title = mine ? 'Pulsa para desapuntarte' : 'Di que quieres regalarlo';
     };
     paint(it.mine);
     btn.addEventListener('click', async () => {
-      const toggle = async () => {
-        btn.disabled = true;
-        try {
-          const r = await api(`/api/items/${it.id}/interest`, { method: 'POST' });
-          it.mine = r.mine; paint(r.mine); setInterest(r.interest_count);
-          toast(r.mine ? '¡Apuntado! 🎄 Los demás verán que hay alguien interesado' : 'Te has desapuntado');
-        } catch (err) { toast(err.message); }
-        finally { btn.disabled = false; }
-      };
       if (!state.user) {
-        // Tras iniciar sesión, le apuntamos directamente (si no lo estaba ya) y recargamos el tablero
-        return openAuth('Entra con Google para apuntarte a regalar esto. Nadie verá quién eres, solo cuántos sois.', async () => {
+        // Tras entrar, se le apunta directamente (si no lo estaba ya) y se recarga el tablero
+        return openAuth('Entra con Google para apuntarte. Nadie verá quién eres, solo cuántos sois.', async () => {
           try {
             const m = location.pathname.match(/^\/u\/([^/]+)/);
             const { items } = await api(`/api/wishlists/${m[1]}`);
             const fresh = items.find((x) => x.id === it.id);
             if (fresh && !fresh.mine) {
               await api(`/api/items/${it.id}/interest`, { method: 'POST' });
-              toast('¡Apuntado! 🎄 Los demás verán que hay alguien interesado');
+              toast('Apuntado. Los demás verán que alguien quiere regalarlo.');
             }
           } catch (err) { toast(err.message); }
           render();
         });
       }
-      toggle();
+      btn.disabled = true;
+      try {
+        const r = await api(`/api/items/${it.id}/interest`, { method: 'POST' });
+        it.mine = r.mine; paint(r.mine); paintTally(r.interest_count, true);
+        toast(r.mine ? 'Apuntado. Los demás verán que alguien quiere regalarlo.' : 'Te has desapuntado.');
+      } catch (err) { toast(err.message); }
+      finally { btn.disabled = false; }
     });
-    actions.append(btn,
-      link && h('a', { class: 'btn btn-outline btn-sm', href: link, target: '_blank', rel: 'noopener noreferrer', style: 'flex:0' }, '↗'));
+    actions.append(btn, shop || '');
   }
 
-  return h('article', { class: 'item' },
-    thumb(it.image),
-    h('div', { class: 'item-body' },
-      h('div', { class: 'item-top' },
+  const pic = h('div', { class: 'pic' }, cover(it.image));
+  return h('article', { class: 'sheet' },
+    link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', tabIndex: -1, 'aria-hidden': 'true' }, pic) : pic,
+    h('div', { class: 'sheet-body' },
+      h('div', { class: 'sheet-top' },
         h('span', { class: 'store' }, it.store || 'Tienda'),
-        it.price && h('span', { class: 'price' }, it.price)),
+        it.price && h('span', { class: 'price' }, formatPrice(it.price))),
       h('h3', {}, link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, it.title) : it.title),
-      it.note && h('p', { class: 'note' }, `“${it.note}”`),
-      interest,
-      actions,
-    ),
-  );
+      it.note && h('p', { class: 'note' }, it.note),
+      tally,
+      actions));
 }
 
-function addPanel(onSaved) {
-  const urlInput = h('input', { type: 'url', placeholder: 'https://www.amazon.es/…', required: true, name: 'url' });
-  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, '✨ Añadir');
-  const err = h('p', { class: 'error' });
-  const previewBox = h('div');
+function addTool(onSaved) {
+  const urlInput = h('input', { type: 'url', placeholder: 'https://www.amazon.es/…', required: true, name: 'url', 'aria-label': 'Enlace del producto' });
+  const btn = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Añadir');
+  const err = h('p', { class: 'error', role: 'alert' });
+  const draftBox = h('div');
 
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault();
-      err.textContent = ''; btn.disabled = true; btn.textContent = 'Buscando…';
+      err.textContent = ''; btn.disabled = true; btn.lastChild.textContent = 'Leyendo…';
       try {
         const { preview } = await api('/api/preview', { method: 'POST', body: { url: urlInput.value.trim() } });
-        showPreview(preview);
+        showDraft(preview);
       } catch (ex) { err.textContent = ex.message; }
-      finally { btn.disabled = false; btn.textContent = '✨ Añadir'; }
+      finally { btn.disabled = false; btn.lastChild.textContent = 'Añadir'; }
     },
-  }, h('div', { class: 'add-row' }, urlInput, btn), err);
+  }, h('div', { class: 'field' }, urlInput, btn), err);
 
-  function showPreview(p) {
-    const title = h('input', { value: p.title || '', placeholder: 'Nombre del regalo', required: true, maxLength: 300 });
-    const price = h('input', { value: p.price || '', placeholder: 'p. ej. 29,99 €', maxLength: 40 });
-    const store = h('input', { value: p.store || '', placeholder: 'Tienda', maxLength: 60 });
-    const note = h('input', { placeholder: 'Talla M, color azul… (opcional)', maxLength: 300 });
-    const save = h('button', { class: 'btn btn-primary', type: 'submit' }, '🎄 Guardar en mi wishlist');
-    const perr = h('p', { class: 'error' });
-    const pform = h('form', {
-      class: 'preview',
+  function showDraft(p) {
+    const title = h('input', { type: 'text', value: p.title || '', placeholder: 'Nombre del regalo', required: true, maxLength: 300 });
+    const price = h('input', { type: 'text', value: p.price || '', placeholder: '29,99 €', maxLength: 40 });
+    const store = h('input', { type: 'text', value: p.store || '', placeholder: 'Tienda', maxLength: 60 });
+    const note = h('input', { type: 'text', placeholder: 'Talla M, color azul… (opcional)', maxLength: 300 });
+    const save = h('button', { class: 'btn pink', type: 'submit' }, 'Guardar en mi lista');
+    const perr = h('p', { class: 'error', role: 'alert' });
+    const dform = h('form', {
+      class: 'draft',
       onsubmit: async (e) => {
         e.preventDefault(); save.disabled = true; perr.textContent = '';
         try {
           await api('/api/items', { method: 'POST', body: {
             url: p.url, title: title.value, price: price.value, store: store.value, note: note.value, image: p.image,
           } });
-          toast('¡Añadido a tu wishlist! 🎁');
+          toast('Añadido a tu lista.');
           onSaved();
         } catch (ex) { perr.textContent = ex.message; save.disabled = false; }
       },
     },
-      thumb(p.image),
+      h('div', { class: 'pic' }, cover(p.image)),
       h('div', {},
-        !p.title && h('p', { class: 'muted', style: 'margin-top:0' }, 'No hemos podido leer la página de la tienda: escribe tú el nombre.'),
-        h('label', {}, 'Nombre', title),
-        h('div', { class: 'two' }, h('label', {}, 'Precio', price), h('label', {}, 'Tienda', store)),
-        h('label', {}, 'Nota para quien te lo regale', note),
+        !p.title && h('p', { class: 'hint' }, 'La tienda no nos deja leer la página: escribe tú el nombre.'),
+        h('label', { class: 'lab' }, 'Nombre', title),
+        h('div', { class: 'two' }, h('label', { class: 'lab' }, 'Precio', price), h('label', { class: 'lab' }, 'Tienda', store)),
+        h('label', { class: 'lab' }, 'Nota para quien te lo regale', note),
         perr,
-        h('div', { class: 'actions' },
-          h('button', { class: 'btn btn-ghost', type: 'button', style: 'color:var(--muted)', onclick: () => previewBox.replaceChildren() }, 'Cancelar'),
-          save)),
-    );
-    previewBox.replaceChildren(pform);
+        h('div', { class: 'row' },
+          h('button', { class: 'text-btn', type: 'button', onclick: () => draftBox.replaceChildren() }, 'Cancelar'),
+          save)));
+    draftBox.replaceChildren(dform);
     title.focus();
   }
 
-  return h('section', { class: 'panel' },
+  return h('div', { class: 'tool' },
     h('h2', {}, 'Añade un deseo'),
-    h('p', { class: 'muted' }, 'Pega el enlace de cualquier tienda online.'),
-    form,
-    h('div', { class: 'stores' }, 'Funciona con Amazon, Decathlon, El Corte Inglés, Zara, IKEA, Fnac, MediaMarkt… y casi cualquier web.'),
-    previewBox,
-  );
+    h('p', {}, 'Pega el enlace de cualquier tienda online.'),
+    form, draftBox);
 }
 
-async function share(owner) {
+async function share(owner, visibility) {
+  if (visibility === 'private') {
+    toast('Tu lista es privada. Cámbiala a «Con enlace» o «Pública» para compartirla.');
+    return;
+  }
   const url = `${location.origin}/u/${encodeURIComponent(owner.username)}`;
-  const text = `🎄 Wishlist de ${owner.display_name}`;
+  const text = `Wishlist de ${owner.display_name}`;
   if (navigator.share) { try { await navigator.share({ title: text, url }); return; } catch { /* cancelado */ } }
-  try { await navigator.clipboard.writeText(url); toast('Enlace copiado 📋'); }
-  catch { prompt('Copia este enlace:', url); }
+  try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); }
+  catch { toast(`Copia este enlace: ${url}`); }
 }
 
 // ---------- acceso (Sign in with Google, SDK en el cliente) ----------
@@ -334,7 +440,7 @@ let googleReady = null; // promesa: SDK cargado e inicializado con nuestro clien
 function loadGoogle() {
   googleReady ??= (async () => {
     const { googleClientId } = await api('/api/config');
-    if (!googleClientId) throw new Error('El login con Google aún no está configurado (falta GOOGLE_CLIENT_ID en .env).');
+    if (!googleClientId) throw new Error('El acceso con Google aún no está configurado.');
     // El script de Google carga en async: esperamos a que exista window.google
     for (let i = 0; !window.google?.accounts?.id; i++) {
       if (i > 100) throw new Error('No se pudo cargar Google. ¿Hay algún bloqueador activo?');
@@ -362,9 +468,9 @@ async function onGoogleCredential({ credential }) {
     const fn = afterAuth; // se guarda antes de cerrar: al cerrar el diálogo se limpia
     afterAuth = null;
     dialog.close();
-    toast(isNew ? `¡Bienvenido, ${user.display_name}! 🎄` : `Hola de nuevo, ${user.display_name} 👋`);
+    toast(isNew ? `Hola, ${user.display_name}. Tu lista está creada y es privada.` : `Hola de nuevo, ${user.display_name}.`);
     if (fn) fn();
-    else if (isNew) navigate(`/u/${encodeURIComponent(user.username)}`);
+    else if (isNew) navigate(myListPath());
     else render();
   } catch (ex) {
     err.textContent = ex.message;
@@ -377,13 +483,13 @@ async function openAuth(reason = '', then = null) {
   const err = document.getElementById('auth-error');
   const slot = document.getElementById('google-btn');
   err.textContent = '';
-  slot.replaceChildren(h('span', { class: 'muted' }, 'Cargando Google…'));
+  slot.replaceChildren(h('span', {}, 'Cargando Google…'));
   dialog.showModal();
   try {
     const gid = await loadGoogle();
     slot.replaceChildren();
     gid.renderButton(slot, {
-      type: 'standard', theme: 'filled_blue', size: 'large', shape: 'pill',
+      type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular',
       text: 'continue_with', logo_alignment: 'left', locale: 'es', width: 300,
     });
   } catch (ex) {
@@ -400,35 +506,9 @@ async function logout() {
   await api('/api/logout', { method: 'POST' }).catch(() => {});
   window.google?.accounts?.id?.disableAutoSelect();
   state.user = null;
-  toast('Sesión cerrada. ¡Felices fiestas! ❄️');
+  toast('Sesión cerrada.');
   render();
 }
-
-// ---------- nieve ----------
-(function snow() {
-  const c = document.getElementById('snow');
-  const ctx = c.getContext('2d');
-  let flakes = [];
-  const resize = () => {
-    c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
-    const n = Math.min(140, Math.floor(innerWidth / 10));
-    flakes = Array.from({ length: n }, () => ({
-      x: Math.random() * c.width, y: Math.random() * c.height,
-      r: (Math.random() * 2.2 + .6) * devicePixelRatio, s: Math.random() * .6 + .3, d: Math.random() * Math.PI * 2,
-    }));
-  };
-  resize(); addEventListener('resize', resize);
-  (function tick() {
-    ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(255,255,255,.8)';
-    for (const f of flakes) {
-      f.y += f.s * devicePixelRatio; f.d += .01; f.x += Math.sin(f.d) * .4 * devicePixelRatio;
-      if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
-    }
-    requestAnimationFrame(tick);
-  })();
-})();
 
 // ---------- arranque ----------
 (async () => {

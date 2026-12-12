@@ -3,3 +3,9 @@ data/
 .env
 .env*.local
 .vercel/
+
+# Impeccable: material de trabajo (capturas, referencias, rondas de decisión)
+.impeccable/review/
+.impeccable/reference/
+.impeccable/mocks/
+.impeccable/questions/

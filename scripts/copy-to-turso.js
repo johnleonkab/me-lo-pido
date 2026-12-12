@@ -26,15 +26,23 @@ if (n > 0 && !process.argv.includes('--force')) {
 }
 
 const TABLES = {
-  users: ['id', 'username', 'display_name', 'google_sub', 'email', 'avatar', 'created_at'],
+  users: ['id', 'username', 'display_name', 'google_sub', 'email', 'avatar', 'visibility', 'created_at'],
   items: ['id', 'user_id', 'url', 'title', 'image', 'price', 'store', 'note', 'created_at'],
   interests: ['item_id', 'user_id', 'created_at'],
   sessions: ['token', 'user_id', 'expires_at'],
 };
 
 const stmts = [];
-for (const [table, cols] of Object.entries(TABLES)) {
-  const { rows } = await src.execute(`SELECT ${cols.join(', ')} FROM ${table}`);
+for (const [table, wanted] of Object.entries(TABLES)) {
+  // Solo las columnas que existan en la base local (puede ser de una versión anterior)
+  const have = new Set((await src.execute(`PRAGMA table_info(${table})`)).rows.map((r) => r.name));
+  const cols = wanted.filter((c) => have.has(c));
+  const rows = (await src.execute(`SELECT ${cols.join(', ')} FROM ${table}`)).rows.map((r) => ({ ...r }));
+  // Listas de antes de existir la visibilidad: se compartían por enlace, así que quedan «con enlace»
+  if (table === 'users' && !have.has('visibility')) {
+    cols.push('visibility');
+    rows.forEach((r) => { r.visibility = 'link'; });
+  }
   for (const r of rows) {
     stmts.push({
       sql: `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
