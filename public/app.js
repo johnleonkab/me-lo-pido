@@ -293,7 +293,9 @@ function sheet(it, isOwner, refresh) {
   };
   paintTally(it.interest_count);
 
-  const shop = link && h('a', { class: 'shop', href: link, target: '_blank', rel: 'noopener noreferrer' },
+  // Los enlaces de Amazon llevan nuestra etiqueta de afiliado: se marcan como patrocinados
+  const rel = /[?&]tag=/.test(link || '') ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
+  const shop = link && h('a', { class: 'shop', href: link, target: '_blank', rel },
     'Ver en la tienda', icon('out'));
   const actions = h('div', { class: 'sheet-actions' });
 
@@ -350,12 +352,12 @@ function sheet(it, isOwner, refresh) {
 
   const pic = h('div', { class: 'pic' }, cover(it.image));
   return h('article', { class: 'sheet' },
-    link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', tabIndex: -1, 'aria-hidden': 'true' }, pic) : pic,
+    link ? h('a', { href: link, target: '_blank', rel, tabIndex: -1, 'aria-hidden': 'true' }, pic) : pic,
     h('div', { class: 'sheet-body' },
       h('div', { class: 'sheet-top' },
         h('span', { class: 'store' }, it.store || 'Tienda'),
         it.price && h('span', { class: 'price' }, formatPrice(it.price))),
-      h('h3', {}, link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, it.title) : it.title),
+      h('h3', {}, link ? h('a', { href: link, target: '_blank', rel }, it.title) : it.title),
       it.note && h('p', { class: 'note' }, it.note),
       tally,
       actions));

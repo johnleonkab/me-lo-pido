@@ -10,6 +10,10 @@ Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, E
 - **Para apuntarse** («Me apunto») hay que entrar con Google. No se muestra quién se ha apuntado, solo cuántos.
 - El dueño no puede apuntarse a sus propios deseos.
 
+## Afiliados de Amazon
+
+Los enlaces de amazon.es se muestran como `https://www.amazon.es/dp/{ASIN}?tag=melopido00-21` (sin parámetros de seguimiento ni etiquetas ajenas). En la base de datos se guarda el enlace original y la etiqueta se pone al mostrarlo, así que vale también para los deseos ya guardados. Los enlaces cortos (`amzn.eu/…`) se convierten al enlace completo al guardarlos. Para cambiar la etiqueta, usa la variable `AMAZON_ASSOCIATE_TAG` (vacía = sin etiquetar). El pie de la web lleva el aviso obligatorio de afiliado.
+
 ## Estructura
 
 | Ruta | Qué es |
