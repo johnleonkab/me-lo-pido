@@ -27,6 +27,7 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   check: 'M5 12.5 10 17 19 7',
   arrow: 'M4 12h15M13 6l6 6-6 6',
+  chat: 'M4 5h16v11H9l-5 4zM8 10h8',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -267,7 +268,11 @@ async function renderWishlist(username) {
     return;
   }
   const { owner, isOwner, items } = data;
-  if (!isOwner) track('view_list', { list: owner.username });
+  if (!isOwner) {
+    track('view_list', { list: owner.username });
+    // Si se da de alta después, sabremos qué lista le trajo
+    try { sessionStorage.setItem('from', owner.username); } catch { /* */ }
+  }
   let visibility = data.visibility;
   document.title = `Wishlist de ${owner.display_name} · Me lo pido`;
 
@@ -280,7 +285,8 @@ async function renderWishlist(username) {
         overprint(owner.display_name)),
       h('div', { class: 'plate-meta' },
         h('span', { class: 'count' }, `${plural(items.length, 'deseo', 'deseos')} · ${interested} con gente apuntada`),
-        h('button', { class: 'btn small', onclick: () => share(owner, visibility) }, icon('share'), 'Compartir'))));
+        h('button', { class: 'btn small pink', onclick: (e) => share(owner, () => visibility, isOwner, 'whatsapp', e.currentTarget) }, icon('chat'), 'WhatsApp'),
+        h('button', { class: 'btn small line', onclick: (e) => share(owner, () => visibility, isOwner, 'native', e.currentTarget) }, icon('share'), 'Compartir'))));
 
   const children = [plate];
   if (isOwner) {
@@ -305,6 +311,13 @@ async function renderWishlist(username) {
     children.push(h('section', { class: 'sheets', 'aria-label': 'Deseos' },
       items.map((it) => sheet(it, isOwner, () => renderWishlist(username)))));
   }
+  if (!isOwner) children.push(ownListCta(owner));
+  // Para poder sincronizar el selector cuando se comparte una lista privada
+  plate.syncVisibility = (v) => {
+    visibility = v;
+    const input = document.querySelector(`.vis input[value="${v}"]`);
+    if (input) input.checked = true;
+  };
   $app.replaceChildren(...children);
 }
 
@@ -382,17 +395,17 @@ function sheet(it, isOwner, refresh) {
             const fresh = items.find((x) => x.id === it.id);
             if (fresh && !fresh.mine) {
               await api(`/api/items/${it.id}/interest`, { method: 'POST' });
-              toast('Apuntado. Los demás verán que alguien quiere regalarlo.');
             }
           } catch (err) { toast(err.message); }
-          render();
+          await render();
+          nudgeOwnList();
         });
       }
       btn.disabled = true;
       try {
         const r = await api(`/api/items/${it.id}/interest`, { method: 'POST' });
         it.mine = r.mine; paint(r.mine); paintTally(r.interest_count, true);
-        toast(r.mine ? 'Apuntado. Los demás verán que alguien quiere regalarlo.' : 'Te has desapuntado.');
+        if (r.mine) nudgeOwnList(); else toast('Te has desapuntado.');
       } catch (err) { toast(err.message); }
       finally { btn.disabled = false; }
     });
@@ -476,19 +489,88 @@ function addTool(onSaved) {
     form, draftBox);
 }
 
-async function share(owner, visibility) {
-  if (visibility === 'private') {
-    toast('Tu lista es privada. Cámbiala a «Con enlace» o «Pública» para compartirla.');
-    return;
-  }
-  const url = `${location.origin}/u/${encodeURIComponent(owner.username)}`;
-  const text = `Wishlist de ${owner.display_name}`;
-  if (navigator.share) {
-    try { await navigator.share({ title: text, url }); track('share', { list: owner.username, source: 'nativo' }); return; }
-    catch { /* cancelado */ }
-  }
-  try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); track('share', { list: owner.username, source: 'copiar' }); }
-  catch { toast(`Copia este enlace: ${url}`); }
+// ---------- compartir ----------
+function shareText(owner, isOwner, url) {
+  return isOwner
+    ? `Así no me regaláis nada repetido 😅 Esta es mi lista de deseos: ${url}`
+    : `Esta es la lista de deseos de ${owner.display_name}. Si le vas a regalar algo, apúntate y así no repetimos: ${url}`;
+}
+
+/**
+ * Comparte la lista por WhatsApp o con el menú del sistema. Si es tu lista y es privada,
+ * primero pregunta si la hacemos «Con enlace» (si no, nadie podría abrirla).
+ */
+async function share(owner, getVisibility, isOwner, method, button) {
+  const base = `${location.origin}/u/${encodeURIComponent(owner.username)}`;
+  const url = method === 'whatsapp' ? `${base}?ref=whatsapp` : base;
+  const go = async () => {
+    track('share', { list: owner.username, source: `${method}${isOwner ? '' : '-visita'}` });
+    if (method === 'whatsapp') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareText(owner, isOwner, url))}`, '_blank', 'noopener');
+      return;
+    }
+    if (navigator.share) {
+      try { await navigator.share({ title: `Wishlist de ${owner.display_name}`, text: shareText(owner, isOwner, '').trim(), url }); return; }
+      catch (err) { if (err?.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); }
+    catch { toast(`Copia este enlace: ${url}`); }
+  };
+
+  if (!isOwner || getVisibility() !== 'private') return go();
+
+  // Lista privada: confirmación en línea, sin diálogos del navegador
+  const meta = button.closest('.plate-meta');
+  if (meta.querySelector('.confirm')) return;
+  const yes = h('button', { class: 'btn small yes', type: 'button' }, 'Sí, compartir');
+  const no = h('button', { class: 'text-btn', type: 'button' }, 'Ahora no');
+  const box = h('div', { class: 'confirm share-confirm', role: 'group', 'aria-label': 'Hacer la lista visible con enlace' },
+    'Tu lista es privada. ¿La hacemos «Con enlace» para que puedan abrirla?', yes, no);
+  meta.append(box); yes.focus();
+  no.addEventListener('click', () => box.remove());
+  yes.addEventListener('click', () => {
+    box.remove();
+    go(); // primero, mientras dura el gesto del clic (si no, el navegador bloquea la ventana)
+    api('/api/me/visibility', { method: 'POST', body: { visibility: 'link' } })
+      .then(() => { meta.closest('.plate').syncVisibility?.('link'); toast('Tu lista ahora se ve con el enlace.'); })
+      .catch((err) => toast(err.message));
+  });
+}
+
+// ---------- crecer: cada lista invita a hacer la tuya ----------
+function startOwnList(where) {
+  track('cta_click', { source: where });
+  if (state.user) return navigate(myListPath());
+  openAuth('Entra con Google y tendrás tu lista en un momento. Es gratis.');
+}
+
+function ownListCta(owner) {
+  const mine = state.user;
+  const empty = mine && !Number(mine.item_count);
+  return h('section', { class: 'own-cta inked', 'aria-labelledby': 'tu-lista' },
+    shape('sun'),
+    h('div', { class: 'own-cta-inner' },
+      h('h2', { class: 'ink-title', id: 'tu-lista' }, overprint(mine && !empty ? 'Tu lista te espera' : '¿Y tú qué quieres?')),
+      h('p', {}, mine && !empty
+        ? `Pásasela a ${owner.display_name} y a quien te vaya a regalar algo.`
+        : 'Haz tu lista en un minuto con enlaces de cualquier tienda y pásasela a quien te vaya a regalar. Es gratis.'),
+      h('button', { class: 'btn pink', type: 'button', onclick: () => startOwnList('fin-lista') },
+        mine && !empty ? 'Ir a mi lista' : 'Hacer mi lista', icon('arrow'))));
+}
+
+/** Tras apuntarse a regalar: si aún no tienes lista con deseos, te la sugerimos. */
+function nudgeOwnList() {
+  if (state.user && Number(state.user.item_count) > 0) return;
+  if (document.querySelector('.nudge')) return;
+  const close = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar' });
+  close.append(icon('plus'));
+  const bar = h('aside', { class: 'nudge', role: 'complementary', 'aria-label': 'Haz tu lista' },
+    h('p', {}, h('b', {}, 'Apuntado. '), '¿Y a ti qué te gustaría que te regalaran?'),
+    h('button', { class: 'btn small pink', type: 'button', onclick: () => { bar.remove(); startOwnList('tras-apuntarse'); } }, 'Hacer mi lista'),
+    close);
+  close.addEventListener('click', () => bar.remove());
+  document.body.append(bar);
+  requestAnimationFrame(() => bar.classList.add('show'));
 }
 
 // ---------- acceso (Sign in with Google, SDK en el cliente) ----------
@@ -523,7 +605,9 @@ async function onGoogleCredential({ credential }) {
   const err = document.getElementById('auth-error');
   err.textContent = '';
   try {
-    const { user, isNew } = await api('/api/auth/google', { method: 'POST', body: { credential } });
+    let from = null;
+    try { from = sessionStorage.getItem('from'); } catch { /* */ }
+    const { user, isNew } = await api('/api/auth/google', { method: 'POST', body: { credential, from } });
     state.user = user;
     const fn = afterAuth; // se guarda antes de cerrar: al cerrar el diálogo se limpia
     afterAuth = null;
