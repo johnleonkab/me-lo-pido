@@ -6,41 +6,77 @@ Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, E
 - **Para apuntarse** («Quiero regalarlo») hay que entrar con Google. No se muestra quién se ha apuntado, solo cuántos.
 - El dueño no puede apuntarse a sus propios deseos.
 
-## Configurar Google
+## Estructura
 
-1. Google Cloud Console → APIs y servicios → Credenciales → **Crear ID de cliente de OAuth** → tipo **Aplicación web**.
-2. En **Orígenes de JavaScript autorizados** añade `http://localhost` y `http://localhost:3000` (y el dominio real cuando se publique).
-3. Copia `.env.example` a `.env` y pon el client ID:
+| Ruta | Qué es |
+|---|---|
+| `public/` | La web (HTML, CSS, JS). Vercel la sirve tal cual. |
+| `api/index.js` | Función de Vercel: atiende toda la API (`/api/*`). |
+| `lib/app.js` | Rutas de la API (login, wishlists, deseos, intereses). |
+| `lib/db.js` | Base de datos: Turso en producción, `data/wishlist.db` en local. |
+| `lib/google.js` | Verificación del ID token de Google. |
+| `lib/preview.js` | Lee nombre, foto y precio de un enlace de tienda. |
+| `server.js` | Servidor para desarrollo local. |
+| `vercel.json` | Reescrituras: `/api/*` → función, `/u/*` → `index.html`. |
 
-```
-GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
-```
+## Desarrollo local
 
-Solo hace falta el **client ID**, no el client secret. El login se hace en el navegador con el SDK de Google (Google Identity Services); el servidor solo verifica la firma del ID token que manda el cliente (`google.js`).
-
-## Arrancar
-
-Necesita Node 22.5 o superior. No hay dependencias que instalar.
+Necesita Node 22 o superior.
 
 ```bash
+npm install
+cp .env.example .env   # y rellena GOOGLE_CLIENT_ID
 npm start
 ```
 
-Abre http://localhost:3000. Los datos se guardan en `data/wishlist.db` (SQLite).
+Abre http://localhost:3000. Sin variables de Turso, los datos se guardan en `data/wishlist.db`.
+
+## Desplegar en Vercel (gratis) con Turso
+
+### 1. Base de datos en Turso
+
+1. Crea una cuenta en [turso.tech](https://turso.tech) (plan gratuito).
+2. Crea una base de datos (desde la web o con `turso db create me-lo-pido`).
+3. Copia su **URL** (`libsql://me-lo-pido-<usuario>.turso.io`) y crea un **token** (`turso db tokens create me-lo-pido`).
+4. Las tablas se crean solas en la primera petición.
+
+**Para llevarte las wishlists que ya tienes en local**, pon `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN` en tu `.env` y ejecuta una vez:
+
+```bash
+npm run db:copy
+```
+
+Se niega si Turso ya tiene usuarios, para no mezclar datos. Después de esto, `npm start` en local también usará Turso; quita las dos variables del `.env` si quieres volver a la base de datos local.
+
+### 2. Proyecto en Vercel
+
+1. En [vercel.com](https://vercel.com), entra con GitHub → **Add New… → Project** → importa `me-lo-pido`.
+2. Framework Preset: **Other**. No toques Build ni Output (lo marca `vercel.json`).
+3. En **Environment Variables** añade:
+   - `GOOGLE_CLIENT_ID`
+   - `TURSO_DATABASE_URL`
+   - `TURSO_AUTH_TOKEN`
+4. **Deploy**. Cada `git push` a `main` vuelve a desplegar.
+
+### 3. Google
+
+En Google Cloud Console → Credenciales → tu ID de cliente de OAuth → **Orígenes de JavaScript autorizados**, añade la URL de Vercel (`https://me-lo-pido.vercel.app` o tu dominio). Sin esto, el botón de Google falla en producción.
+
+Solo hace falta el **client ID**, no el client secret: el login se hace en el navegador con el SDK de Google y el servidor solo verifica la firma del ID token.
 
 ## Cuentas de antes (usuario y contraseña)
 
-El login con contraseña se ha quitado. Las cuentas antiguas y sus wishlists se conservan. Para que su dueño las recupere, vincúlalas a su email de Google **antes** de que entre por primera vez:
+El login con contraseña se quitó. Las cuentas antiguas y sus wishlists se conservan. Para que su dueño las recupere, vincúlalas a su email de Google **antes** de que entre por primera vez:
 
 ```bash
 npm run link                                   # lista las cuentas
 npm run link -- johnleon tu.email@gmail.com    # vincula una
 ```
 
-Al entrar con Google usando ese email, la persona verá su wishlist de siempre.
+Trabaja contra la base de datos del `.env` (Turso si está configurado).
 
 ## Cómo se leen los enlaces
 
-`preview.js` descarga la página del producto y saca nombre, foto y precio (JSON-LD, etiquetas Open Graph y el HTML de Amazon). Algunas tiendas (Decathlon, El Corte Inglés) bloquean a los robots: en ese caso se propone un nombre a partir del propio enlace y el usuario puede editar nombre, precio y nota antes de guardar.
+`lib/preview.js` descarga la página del producto y saca nombre, foto y precio (JSON-LD, etiquetas Open Graph y el HTML de Amazon). Algunas tiendas (Decathlon, El Corte Inglés) bloquean a los robots: en ese caso se propone un nombre a partir del propio enlace y el usuario puede editar nombre, precio y nota antes de guardar.
 
 Solo se descargan direcciones públicas (se bloquean IPs privadas y `localhost`).

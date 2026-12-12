@@ -3,34 +3,37 @@
 //
 //   npm run link -- <usuario> <email@gmail.com>
 //   npm run link            (lista las cuentas y si están vinculadas)
-const { db } = await import('../db.js');
+//
+// Trabaja contra la base de datos del .env: Turso si hay TURSO_DATABASE_URL, si no data/wishlist.db.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+try { process.loadEnvFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env')); } catch { /* sin .env */ }
+const { all, get, run, close } = await import('../lib/db.js');
 
 const [username, email] = process.argv.slice(2);
+const fail = (msg) => { console.error(msg); close(); process.exit(1); };
 
 if (!username) {
-  const rows = db.prepare(`
+  const rows = await all(`
     SELECT u.username, u.display_name, u.email, u.google_sub IS NOT NULL AS google,
       (SELECT COUNT(*) FROM items i WHERE i.user_id = u.id) AS items
-    FROM users u ORDER BY u.id`).all();
+    FROM users u ORDER BY u.id`);
   console.table(rows.map((r) => ({ ...r, google: r.google ? 'sí' : 'no' })));
   console.log('\nUso: npm run link -- <usuario> <email@gmail.com>');
+  close();
   process.exit(0);
 }
 
-if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-  console.error('Indica un email válido: npm run link -- <usuario> <email@gmail.com>');
-  process.exit(1);
-}
+if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Indica un email válido: npm run link -- <usuario> <email@gmail.com>');
 
-const user = db.prepare('SELECT id, username, google_sub FROM users WHERE username = ?').get(username);
-if (!user) { console.error(`No existe el usuario «${username}».`); process.exit(1); }
-if (user.google_sub) { console.error(`«${username}» ya entra con Google; no hace falta vincularlo.`); process.exit(1); }
+const user = await get('SELECT id, username, google_sub FROM users WHERE username = ?', [username]);
+if (!user) fail(`No existe el usuario «${username}».`);
+if (user.google_sub) fail(`«${username}» ya entra con Google; no hace falta vincularlo.`);
 
-const taken = db.prepare('SELECT username FROM users WHERE email = ? AND id <> ?').get(email.toLowerCase(), user.id);
-if (taken) {
-  console.error(`Ese email ya pertenece a «${taken.username}». Si esa cuenta se creó por error, bórrala antes.`);
-  process.exit(1);
-}
+const taken = await get('SELECT username FROM users WHERE email = ? AND id <> ?', [email.toLowerCase(), user.id]);
+if (taken) fail(`Ese email ya pertenece a «${taken.username}». Si esa cuenta se creó por error, bórrala antes.`);
 
-db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email.toLowerCase(), user.id);
+await run('UPDATE users SET email = ? WHERE id = ?', [email.toLowerCase(), user.id]);
 console.log(`✅ «${username}» vinculado a ${email}. Cuando entre con esa cuenta de Google verá su wishlist.`);
+close();
