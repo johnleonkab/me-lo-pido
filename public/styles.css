@@ -443,6 +443,51 @@ label.lab input { margin-top: 6px; }
 .share-confirm { flex-basis: 100%; font-size: .95rem; color: var(--ink); }
 .plate-meta { flex-wrap: wrap; }
 
+/* ---------- amigo invisible ---------- */
+.nav-link { font-weight: 700; font-size: .92rem; text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 2px; text-underline-offset: .25em; }
+.band-inner.four { grid-template-columns: repeat(4, 1fr); }
+.santa-hero > * { min-width: 0; }
+.santa-hero h1 { font-size: clamp(3rem, 9.5vw, 6.4rem); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.santa-card { position: relative; background: var(--paper); padding: 26px 24px 24px; box-shadow: inset 0 0 0 2.5px var(--blue), 8px 8px 0 0 var(--pink); }
+.santa-card h2 { margin: 0 0 14px; font-family: var(--display); font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: 1.9rem; line-height: 1; color: var(--blue); }
+.santa-card p { margin: 0 0 18px; font-weight: 500; }
+.santa-card .btn { margin-top: 6px; }
+.group-list, .people { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+.group-list li, .people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 0; border-top: 2.5px solid var(--blue); }
+.group-list li:last-child, .people li:last-child { border-bottom: 2.5px solid var(--blue); }
+.group-list a { font-family: var(--display); font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: 1.4rem; color: var(--blue); text-decoration: none; }
+.group-list span, .people span { font-weight: 600; font-size: .92rem; }
+.people b { font-weight: 800; }
+.santa-people h2, .santa-join h2, .santa-mine h2 { font-size: clamp(2.4rem, 6vw, 4rem); margin-bottom: 18px; }
+.hint-card { max-width: 760px; margin: 18px 0 0; padding: 14px 16px; background: var(--yellow); font-weight: 600; }
+.santa-tools { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 26px; }
+.santa-draw { margin-top: 34px; max-width: 760px; padding-top: 22px; border-top: 2.5px dashed var(--blue); }
+.santa-draw p { font-weight: 600; margin: 0 0 14px; }
+.santa-leave { margin-top: 28px; font-weight: 500; }
+.reveal { background: var(--yellow); position: relative; }
+.reveal-body { width: var(--page); margin: 0 auto; padding: clamp(28px, 5vw, 56px) 0 8px; }
+.reveal-btn { margin-bottom: clamp(28px, 5vw, 56px); }
+.reveal-name { font-size: clamp(3.6rem, 14vw, 8rem); margin-bottom: 8px; }
+.reveal-name .kick { display: block; font-size: .36em; color: var(--pink-ink); margin-bottom: .1em; }
+.reveal .sheets { width: 100%; border-top: 0; }
+.reveal .sheet { background: transparent; }
+.santa-promo { position: relative; overflow: hidden; background: var(--pink); color: var(--ink); }
+.santa-promo .shape.sun { width: clamp(160px, 24vw, 300px); aspect-ratio: 1; right: -50px; top: -60px; background-color: var(--yellow); }
+.santa-promo-inner { position: relative; z-index: 2; width: var(--page); margin: 0 auto; padding: clamp(36px, 6vw, 64px) 0; }
+.santa-promo h2 { font-size: clamp(2.4rem, 7vw, 4.6rem); }
+.santa-promo p { max-width: 46ch; margin: 14px 0 22px; font-weight: 600; font-size: 1.05rem; }
+.santa-promo .btn.pink { --face: var(--paper); --plate: var(--blue); --label: var(--ink); }
+@media (max-width: 860px) { .band-inner.four { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) {
+  .band-inner.four { grid-template-columns: 1fr; }
+  .band-inner.four .step { border-left: 0; border-top: 2.5px solid var(--pink); padding-left: 0; }
+  .band-inner.four .step:first-child { border-top: 0; }
+  .nav-link { font-size: .85rem; }
+  .santa-card { margin-right: 8px; }
+  .two { grid-template-columns: 1fr; }
+}
+
 /* Lo que le pasa a tu lista */
 .owner-stats { margin: 12px 0 0; font-weight: 600; font-size: .92rem; }
 

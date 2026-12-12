@@ -1,5 +1,5 @@
 // Me lo pido — cliente (sin framework)
-import { SITE, HERO, STEPS, FAQ } from '/content.js';
+import { SITE, HERO, STEPS, FAQ, SANTA } from '/content.js';
 
 // ---------- estado y utilidades ----------
 const state = { user: null };
@@ -92,16 +92,18 @@ for (const type of ['click', 'auxclick']) {
   document.addEventListener(type, (e) => {
     const a = e.target.closest('.sheet a[target="_blank"]');
     const sheetEl = a?.closest('[data-item]');
+    if (!sheetEl) return;
+    // La lista es la de la URL (/u/…) o la que indique la sección (amigo invisible)
     const m = location.pathname.match(/^\/u\/([^/]+)/);
-    if (!sheetEl || !m) return;
-    let list = m[1];
+    let list = sheetEl.closest('[data-list]')?.dataset.list || m?.[1];
+    if (!list) return;
     try { list = decodeURIComponent(list); } catch { /* */ }
     track('shop_click', { list, item: Number(sheetEl.dataset.item) });
   });
 }
 
 function renderNav() {
-  $nav.replaceChildren();
+  $nav.replaceChildren(h('a', { class: 'nav-link', href: '/amigo-invisible', 'data-link': '' }, 'Amigo invisible'));
   if (state.user) {
     $nav.append(
       h('a', { class: 'who', href: myListPath(), 'data-link': '' },
@@ -148,6 +150,9 @@ async function render() {
     try { username = decodeURIComponent(m[1]); } catch { username = m[1]; }
     return renderWishlist(username);
   }
+  if (location.pathname === '/amigo-invisible') return renderSanta();
+  const g = location.pathname.match(/^\/g\/([a-z0-9]+)\/?$/);
+  if (g) return renderGroup(g[1]);
   return renderHome();
 }
 
@@ -182,6 +187,12 @@ async function renderHome() {
       h('div', { class: 'band-inner' },
         STEPS.map((st) => h('div', { class: 'step' }, h('b', {}, st.title), h('p', {}, st.text))))),
     publicSection,
+    h('section', { class: 'santa-promo inked', 'aria-labelledby': 'amigo-invisible' },
+      shape('sun'),
+      h('div', { class: 'santa-promo-inner' },
+        h('h2', { class: 'ink-title', id: 'amigo-invisible' }, overprint('Amigo invisible online')),
+        h('p', {}, 'Organiza el sorteo por WhatsApp y que cada uno vea la lista de deseos de quien le toca. Sin papelitos y sin regalos a ciegas.'),
+        h('a', { class: 'btn pink', href: '/amigo-invisible', 'data-link': '' }, 'Organizar un amigo invisible', icon('arrow')))),
     h('section', { class: 'section faq', 'aria-labelledby': 'preguntas' },
       h('h2', { class: 'ink-title', id: 'preguntas' }, overprint('Preguntas frecuentes')),
       FAQ.map(({ q, a }) => h('details', {}, h('summary', {}, q), h('p', {}, a)))),
@@ -571,6 +582,231 @@ function nudgeOwnList() {
   close.addEventListener('click', () => bar.remove());
   document.body.append(bar);
   requestAnimationFrame(() => bar.classList.add('show'));
+}
+
+// ---------- amigo invisible ----------
+const fmtDate = (d) => {
+  try { return new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  catch { return d; }
+};
+
+async function renderSanta() {
+  document.title = `Amigo invisible online gratis · Sorteo por WhatsApp con lista de deseos · ${SITE.name}`;
+  track('view_santa');
+  const slot = h('div', { class: 'santa-start' });
+  const mine = h('div', { class: 'santa-mine' });
+
+  $app.replaceChildren(
+    h('section', { class: 'hero santa-hero' },
+      h('div', {},
+        h('h1', { class: 'ink-title' },
+          h('span', { class: 'line' }, overprint('Amigo')),
+          h('span', { class: 'line' }, overprint('invisible')),
+          h('span', { class: 'line pink-ink' }, 'online y gratis')),
+        h('p', { class: 'lead' }, SANTA.lead)),
+      slot),
+    h('section', { class: 'band inked', 'aria-label': 'Cómo funciona' },
+      h('div', { class: 'band-inner four' },
+        SANTA.steps.map((st) => h('div', { class: 'step' }, h('b', {}, st.title), h('p', {}, st.text))))),
+    mine,
+    h('section', { class: 'section faq', 'aria-labelledby': 'preguntas' },
+      h('h2', { class: 'ink-title', id: 'preguntas' }, overprint('Preguntas frecuentes')),
+      SANTA.faq.map(({ q, a }) => h('details', {}, h('summary', {}, q), h('p', {}, a)))),
+  );
+
+  if (!state.user) {
+    slot.append(h('div', { class: 'santa-card' },
+      h('h2', {}, 'Organiza el tuyo'),
+      h('p', {}, 'Entra con Google, crea el grupo y pásale el enlace a todos.'),
+      h('button', { class: 'btn pink', type: 'button', onclick: () => {
+        track('cta_click', { source: 'amigo-invisible' });
+        openAuth('Entra con Google para organizar el amigo invisible.', () => render());
+      } }, 'Organizar un amigo invisible', icon('arrow'))));
+    return;
+  }
+
+  // Formulario para crear el grupo
+  const name = h('input', { type: 'text', required: true, maxLength: 60, placeholder: 'Cena de empresa, Familia García…' });
+  const budget = h('input', { type: 'text', maxLength: 20, placeholder: '20 €' });
+  const date = h('input', { type: 'date' });
+  const err = h('p', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn pink', type: 'submit' }, 'Crear el grupo', icon('arrow'));
+  slot.append(h('form', {
+    class: 'santa-card',
+    onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = ''; submit.disabled = true;
+      try {
+        const { slug } = await api('/api/groups', { method: 'POST', body: { name: name.value, budget: budget.value, date: date.value } });
+        navigate(`/g/${slug}`);
+      } catch (ex) { err.textContent = ex.message; submit.disabled = false; }
+    },
+  },
+    h('h2', {}, 'Organiza el tuyo'),
+    h('label', { class: 'lab' }, 'Nombre del grupo', name),
+    h('div', { class: 'two' }, h('label', { class: 'lab' }, 'Presupuesto', budget), h('label', { class: 'lab' }, 'Fecha del intercambio', date)),
+    err, submit));
+
+  try {
+    const { groups } = await api('/api/groups');
+    if (groups.length) {
+      mine.append(h('section', { class: 'section', 'aria-labelledby': 'tus-grupos' },
+        h('h2', { class: 'ink-title', id: 'tus-grupos' }, overprint('Tus grupos')),
+        h('ul', { class: 'group-list' }, groups.map((g) => h('li', {},
+          h('a', { href: `/g/${g.slug}`, 'data-link': '' }, g.name),
+          h('span', {}, `${plural(Number(g.members), 'persona', 'personas')} · ${g.drawn ? 'sorteado' : 'esperando sorteo'}${g.organizer ? ' · organizas tú' : ''}`))))));
+    }
+  } catch { /* sin grupos */ }
+}
+
+async function renderGroup(slug) {
+  if (!$app.querySelector('.plate')) $app.replaceChildren(h('p', { class: 'loading' }, 'Imprimiendo…'));
+  let data;
+  try { data = await api(`/api/groups/${slug}`); }
+  catch (err) {
+    $app.replaceChildren(h('div', { class: 'empty' }, shape('sun'),
+      h('h2', { class: 'ink-title' }, overprint('No está')),
+      h('p', {}, err.message),
+      h('p', {}, h('a', { href: '/amigo-invisible', 'data-link': '' }, 'Organizar un amigo invisible'))));
+    return;
+  }
+  const { group, isMember, isOrganizer } = data;
+  document.title = `Amigo invisible «${group.name}» · ${SITE.name}`;
+  try { sessionStorage.setItem('from', `g:${slug}`); } catch { /* */ }
+  const refresh = () => renderGroup(slug);
+
+  const facts = [plural(group.members, 'persona', 'personas')];
+  if (group.budget) facts.push(`presupuesto ${group.budget}`);
+  if (group.date) facts.push(fmtDate(group.date));
+  const plate = h('section', { class: 'plate inked' }, shape('sun'), shape('peak'),
+    h('div', { class: 'plate-inner' },
+      h('h1', { class: `ink-title${group.name.length > 14 ? ' xlong' : group.name.length > 8 ? ' long' : ''}` },
+        h('span', { class: 'kick' }, 'Amigo invisible'), overprint(group.name)),
+      h('div', { class: 'plate-meta' },
+        h('span', { class: 'count' }, facts.join(' · ')),
+        h('span', {}, `Organiza ${group.organizer}`))));
+  const children = [plate];
+
+  if (!isMember) {
+    children.push(h('section', { class: 'section santa-join' },
+      group.drawn
+        ? h('p', { class: 'lead' }, 'El sorteo de este grupo ya está hecho, así que no se puede unir nadie más.')
+        : [
+          h('h2', { class: 'ink-title' }, overprint('¿Te apuntas?')),
+          h('p', { class: 'lead' }, 'Únete, haz tu lista de deseos y espera al sorteo. A quien te toque regalarte podrá ver tu lista para acertar.'),
+          h('button', { class: 'btn pink', type: 'button', onclick: async (e) => {
+            const join = async () => {
+              try { await api(`/api/groups/${slug}/join`, { method: 'POST' }); toast('Ya estás dentro.'); }
+              catch (ex) { toast(ex.message); }
+              refresh();
+            };
+            if (!state.user) return openAuth('Entra con Google para unirte al amigo invisible.', join);
+            e.currentTarget.disabled = true;
+            join();
+          } }, 'Unirme', icon('arrow')),
+        ]));
+    $app.replaceChildren(...children);
+    return;
+  }
+
+  if (group.drawn && data.giftee) children.push(revealSection(data.giftee, slug));
+
+  // Quién participa y si ya tiene deseos
+  const me = data.members.find((m) => m.username === state.user?.username);
+  const people = h('section', { class: 'section santa-people', 'aria-labelledby': 'participantes' },
+    h('h2', { class: 'ink-title', id: 'participantes' }, overprint('Participan')),
+    h('ul', { class: 'people' }, data.members.map((m) => h('li', {},
+      h('b', {}, m.display_name),
+      h('span', {}, m.items ? plural(m.items, 'deseo', 'deseos') : 'sin deseos todavía')))));
+
+  if (me && !me.items) {
+    people.append(h('p', { class: 'hint-card' },
+      'Tu lista está vacía: añade algunos deseos para que quien te toque acierte. ',
+      h('a', { href: myListPath(), 'data-link': '' }, 'Ir a mi lista')));
+  }
+
+  if (!group.drawn) {
+    const url = `${location.origin}/g/${slug}`;
+    const invite = `¡Amigo invisible «${group.name}»! Únete aquí y haz tu lista de deseos para que acierten contigo: ${url}?ref=whatsapp`;
+    const tools = h('div', { class: 'santa-tools' },
+      h('button', { class: 'btn pink', type: 'button', onclick: () => {
+        track('share', { source: 'amigo-invisible' });
+        window.open(`https://wa.me/?text=${encodeURIComponent(invite)}`, '_blank', 'noopener');
+      } }, icon('chat'), 'Invitar por WhatsApp'),
+      h('button', { class: 'btn line', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); } catch { toast(`Copia este enlace: ${url}`); }
+      } }, icon('share'), 'Copiar enlace'));
+    people.append(tools);
+
+    if (isOrganizer) {
+      const enough = group.members >= data.minToDraw;
+      const drawBtn = h('button', { class: 'btn', type: 'button', disabled: !enough }, 'Hacer el sorteo');
+      const drawBox = h('div', { class: 'santa-draw' },
+        h('p', {}, enough
+          ? 'Cuando estén todos, sortea. Después ya no se podrá unir nadie más.'
+          : `Hacen falta al menos ${data.minToDraw} personas para sortear.`),
+        drawBtn);
+      drawBtn.addEventListener('click', () => {
+        const yes = h('button', { class: 'btn pink', type: 'button' }, 'Sí, sortear');
+        const no = h('button', { class: 'text-btn', type: 'button' }, 'Todavía no');
+        const box = h('div', { class: 'confirm' }, `¿Sorteamos ya entre ${plural(group.members, 'persona', 'personas')}?`, yes, no);
+        drawBtn.replaceWith(box); yes.focus();
+        no.addEventListener('click', () => box.replaceWith(drawBtn));
+        yes.addEventListener('click', async () => {
+          yes.disabled = true;
+          try { await api(`/api/groups/${slug}/draw`, { method: 'POST' }); toast('¡Sorteo hecho! Cada uno ya puede ver a quién le ha tocado.'); }
+          catch (ex) { toast(ex.message); }
+          refresh();
+        });
+      });
+      people.append(drawBox);
+    } else {
+      people.append(h('p', { class: 'santa-leave' }, 'Esperando a que se haga el sorteo. ',
+        h('button', { class: 'text-btn', type: 'button', onclick: async () => {
+          try { await api(`/api/groups/${slug}/leave`, { method: 'POST' }); toast('Has salido del grupo.'); navigate('/amigo-invisible'); }
+          catch (ex) { toast(ex.message); }
+        } }, 'Salir del grupo')));
+    }
+  }
+  children.push(people);
+  $app.replaceChildren(...children);
+}
+
+/** «Te ha tocado…»: se descubre con un toque (por si alguien mira la pantalla). */
+function revealSection(giftee, slug) {
+  const key = `revealed:${slug}`;
+  let shown = false;
+  try { shown = sessionStorage.getItem(key) === '1'; } catch { /* */ }
+  const body = h('div', { class: 'reveal-body' });
+  const paint = () => {
+    body.replaceChildren(
+      h('h2', { class: 'ink-title reveal-name' }, h('span', { class: 'kick' }, 'Te ha tocado'), overprint(giftee.display_name)),
+      giftee.items.length
+        ? h('section', { class: 'sheets', 'aria-label': `Deseos de ${giftee.display_name}`, 'data-list': giftee.username },
+          giftee.items.map((it) => giftSheet(it)))
+        : h('p', { class: 'lead' }, `${giftee.display_name} todavía no ha añadido deseos. Vuelve más tarde o recuérdaselo en el grupo.`));
+  };
+  if (shown) paint();
+  else {
+    body.append(h('button', { class: 'btn pink reveal-btn', type: 'button', onclick: () => {
+      try { sessionStorage.setItem(key, '1'); } catch { /* */ }
+      paint();
+    } }, 'Descubrir a quién le regalo'));
+  }
+  return h('section', { class: 'reveal' }, body);
+}
+
+/** Lámina de un deseo de tu amigo invisible: sin apuntarse, solo ir a la tienda. */
+function giftSheet(it) {
+  const link = safeUrl(it.url);
+  const rel = /[?&]tag=/.test(link || '') ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
+  const pic = h('div', { class: 'pic' }, cover(it.image));
+  return h('article', { class: 'sheet', 'data-item': it.id },
+    link ? h('a', { href: link, target: '_blank', rel, tabIndex: -1, 'aria-hidden': 'true' }, pic) : pic,
+    h('div', { class: 'sheet-body' },
+      h('div', { class: 'sheet-top' }, h('span', { class: 'store' }, it.store || 'Tienda'), it.price && h('span', { class: 'price' }, formatPrice(it.price))),
+      h('h3', {}, link ? h('a', { href: link, target: '_blank', rel }, it.title) : it.title),
+      it.note && h('p', { class: 'note' }, it.note),
+      link && h('div', { class: 'sheet-actions' }, h('a', { class: 'btn small', href: link, target: '_blank', rel }, 'Ver en la tienda', icon('out')))));
 }
 
 // ---------- acceso (Sign in with Google, SDK en el cliente) ----------
