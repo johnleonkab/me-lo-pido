@@ -421,6 +421,39 @@ label.lab input { margin-top: 6px; }
 
 .loading { width: var(--page); margin: 80px auto; font-family: var(--display); font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: 2rem; color: var(--blue); }
 
+/* Lo que le pasa a tu lista */
+.owner-stats { margin: 12px 0 0; font-weight: 600; font-size: .92rem; }
+
+/* ---------- preguntas frecuentes ---------- */
+.faq h2 { font-size: clamp(2.4rem, 6vw, 4rem); margin-bottom: 22px; }
+.faq details { border-top: 2.5px solid var(--blue); max-width: 760px; }
+.faq details:last-of-type { border-bottom: 2.5px solid var(--blue); }
+.faq summary {
+  cursor: pointer; list-style: none; padding: 16px 40px 16px 0; position: relative;
+  font-family: var(--display); font-stretch: 75%; font-weight: 800; font-size: 1.2rem; text-transform: uppercase; color: var(--blue);
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: ""; position: absolute; right: 6px; top: 50%; width: 14px; height: 14px; margin-top: -7px;
+  background: linear-gradient(var(--pink), var(--pink)) center / 100% 3px no-repeat, linear-gradient(var(--pink), var(--pink)) center / 3px 100% no-repeat;
+  transition: transform .4s var(--ease);
+}
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { margin: 0 0 18px; max-width: 65ch; font-weight: 500; }
+
+/* ---------- páginas de texto y estadísticas ---------- */
+.prose { max-width: 760px; }
+.prose h1 { font-size: clamp(3rem, 8vw, 5rem); margin-bottom: 20px; color: var(--blue); }
+.prose h2, .stats h2 { font-family: var(--display); font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: 1.6rem; color: var(--blue); margin: 32px 0 10px; }
+.prose p, .prose li { font-weight: 500; max-width: 65ch; }
+.prose a, .colophon a { text-decoration-color: var(--pink); }
+.stats h1 { font-size: clamp(3rem, 8vw, 5rem); color: var(--blue); }
+.stats-table { width: 100%; border-collapse: collapse; font-size: .92rem; margin-bottom: 8px; }
+.stats-table th, .stats-table td { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--paper-line, #d9cfbd); }
+.stats-table th { font-family: var(--display); font-stretch: 75%; font-weight: 800; text-transform: uppercase; color: var(--blue); border-bottom: 2.5px solid var(--blue); }
+.stats-table td:not(:first-child), .stats-table th:not(:first-child) { text-align: right; }
+.stats { overflow-x: auto; }
+
 /* ---------- acceso ---------- */
 dialog {
   border: 0; border-radius: 0; padding: 0; width: min(440px, 100% - 32px);

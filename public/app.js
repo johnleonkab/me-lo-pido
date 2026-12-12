@@ -1,4 +1,5 @@
 // Me lo pido — cliente (sin framework)
+import { SITE, HERO, STEPS, FAQ } from '/content.js';
 
 // ---------- estado y utilidades ----------
 const state = { user: null };
@@ -85,6 +86,19 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('popstate', render);
 
+// Clic hacia una tienda desde una lámina (también con la rueda del ratón)
+for (const type of ['click', 'auxclick']) {
+  document.addEventListener(type, (e) => {
+    const a = e.target.closest('.sheet a[target="_blank"]');
+    const sheetEl = a?.closest('[data-item]');
+    const m = location.pathname.match(/^\/u\/([^/]+)/);
+    if (!sheetEl || !m) return;
+    let list = m[1];
+    try { list = decodeURIComponent(list); } catch { /* */ }
+    track('shop_click', { list, item: Number(sheetEl.dataset.item) });
+  });
+}
+
 function renderNav() {
   $nav.replaceChildren();
   if (state.user) {
@@ -99,10 +113,35 @@ function renderNav() {
   }
 }
 
+// ---------- estadísticas (sin cookies: solo el tipo de evento) ----------
+// Origen de la visita: ?ref= / ?utm_source= o la web de la que viene (nunca la propia)
+const SOURCE = (() => {
+  const q = new URLSearchParams(location.search);
+  const tagged = q.get('ref') || q.get('utm_source');
+  if (tagged) return tagged.slice(0, 40);
+  try {
+    const host = document.referrer && new URL(document.referrer).hostname.replace(/^www\./, '');
+    return host && host !== location.hostname ? host : null;
+  } catch { return null; }
+})();
+function track(type, data = {}) {
+  const body = JSON.stringify({ type, source: SOURCE, ...data });
+  try {
+    if (navigator.sendBeacon?.('/api/track', new Blob([body], { type: 'application/json' }))) return;
+  } catch { /* sin beacon */ }
+  fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+
+// Páginas que pinta solo el servidor (texto fijo): la app no las toca
+const SERVER_ONLY = new Set(['/privacidad', '/stats']);
+let firstRender = true;
+
 async function render() {
   renderNav();
+  if (SERVER_ONLY.has(location.pathname)) return;
   const m = location.pathname.match(/^\/u\/([^/]+)\/?$/);
-  window.scrollTo({ top: 0 });
+  if (!firstRender) window.scrollTo({ top: 0 });
+  firstRender = false;
   if (m) {
     let username;
     try { username = decodeURIComponent(m[1]); } catch { username = m[1]; }
@@ -113,7 +152,8 @@ async function render() {
 
 // ---------- portada ----------
 async function renderHome() {
-  document.title = 'Me lo pido · Listas de deseos para compartir';
+  document.title = `${SITE.name} · Lista de deseos para compartir y regalar sin repetir`;
+  track('view_home');
   const cta = state.user
     ? h('a', { class: 'btn pink', href: myListPath(), 'data-link': '' }, 'Ir a mi lista', icon('arrow'))
     : h('button', { class: 'btn pink', onclick: () => openAuth() }, 'Crear mi lista', icon('arrow'));
@@ -133,16 +173,17 @@ async function renderHome() {
           h('span', { class: 'line pink-ink' }, 'sin pistas.'),
           h('span', { class: 'line' }, overprint('Regala')),
           h('span', { class: 'line pink-ink' }, 'sin repetir.')),
-        h('p', { class: 'lead' }, 'Pega enlaces de Amazon, Decathlon, El Corte Inglés o cualquier tienda. Comparte tu lista y deja que se apunten a lo que quieren regalarte, sin que sepas quién.'),
+        h('p', { class: 'lead' }, HERO.lead),
         h('div', { class: 'actions' }, cta,
           h('a', { class: 'text-btn', href: '#tableros' }, 'Ver tableros públicos'))),
       specimen()),
     h('section', { class: 'band inked', 'aria-label': 'Cómo funciona' },
       h('div', { class: 'band-inner' },
-        h('div', { class: 'step' }, h('b', {}, 'Pega el enlace'), h('p', {}, 'Sacamos solos la foto, el nombre y el precio del producto.')),
-        h('div', { class: 'step' }, h('b', {}, 'Comparte'), h('p', {}, 'Tu lista es privada hasta que decidas: con enlace o pública.')),
-        h('div', { class: 'step' }, h('b', {}, 'Se apuntan'), h('p', {}, 'Cada deseo muestra cuánta gente quiere regalarlo. Nunca quién.')))),
+        STEPS.map((st) => h('div', { class: 'step' }, h('b', {}, st.title), h('p', {}, st.text))))),
     publicSection,
+    h('section', { class: 'section faq', 'aria-labelledby': 'preguntas' },
+      h('h2', { class: 'ink-title', id: 'preguntas' }, overprint('Preguntas frecuentes')),
+      FAQ.map(({ q, a }) => h('details', {}, h('summary', {}, q), h('p', {}, a)))),
   );
 
   try {
@@ -213,7 +254,8 @@ function cover(src) {
 
 // ---------- tablero de una lista ----------
 async function renderWishlist(username) {
-  $app.replaceChildren(h('p', { class: 'loading' }, 'Imprimiendo…'));
+  // En la primera carga el servidor ya pintó la lista: se deja hasta tener los datos
+  if (!$app.querySelector('.plate')) $app.replaceChildren(h('p', { class: 'loading' }, 'Imprimiendo…'));
   let data;
   try { data = await api(`/api/wishlists/${encodeURIComponent(username)}`); }
   catch (err) {
@@ -225,6 +267,7 @@ async function renderWishlist(username) {
     return;
   }
   const { owner, isOwner, items } = data;
+  if (!isOwner) track('view_list', { list: owner.username });
   let visibility = data.visibility;
   document.title = `Wishlist de ${owner.display_name} · Me lo pido`;
 
@@ -241,6 +284,12 @@ async function renderWishlist(username) {
 
   const children = [plate];
   if (isOwner) {
+    // Cómo le va a tu lista (últimos 30 días)
+    const statsLine = h('p', { class: 'owner-stats' });
+    plate.querySelector('.plate-meta').after(statsLine);
+    api('/api/me/stats').then((st) => {
+      statsLine.textContent = `Últimos 30 días: ${plural(st.views, 'visita', 'visitas')} · compartida ${plural(st.shares, 'vez', 'veces')} · ${plural(st.clicks, 'clic', 'clics')} a tiendas`;
+    }).catch(() => statsLine.remove());
     children.push(h('section', { class: 'tools', 'aria-label': 'Tu lista' },
       visibilityTool(visibility, (v) => { visibility = v; }),
       addTool(() => renderWishlist(username))));
@@ -351,7 +400,7 @@ function sheet(it, isOwner, refresh) {
   }
 
   const pic = h('div', { class: 'pic' }, cover(it.image));
-  return h('article', { class: 'sheet' },
+  return h('article', { class: 'sheet', 'data-item': it.id },
     link ? h('a', { href: link, target: '_blank', rel, tabIndex: -1, 'aria-hidden': 'true' }, pic) : pic,
     h('div', { class: 'sheet-body' },
       h('div', { class: 'sheet-top' },
@@ -434,8 +483,11 @@ async function share(owner, visibility) {
   }
   const url = `${location.origin}/u/${encodeURIComponent(owner.username)}`;
   const text = `Wishlist de ${owner.display_name}`;
-  if (navigator.share) { try { await navigator.share({ title: text, url }); return; } catch { /* cancelado */ } }
-  try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); }
+  if (navigator.share) {
+    try { await navigator.share({ title: text, url }); track('share', { list: owner.username, source: 'nativo' }); return; }
+    catch { /* cancelado */ }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); track('share', { list: owner.username, source: 'copiar' }); }
   catch { toast(`Copia este enlace: ${url}`); }
 }
 

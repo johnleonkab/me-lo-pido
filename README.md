@@ -14,6 +14,14 @@ Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, E
 
 Los enlaces de amazon.es se muestran como `https://www.amazon.es/dp/{ASIN}?tag=melopido00-21` (sin parámetros de seguimiento ni etiquetas ajenas). En la base de datos se guarda el enlace original y la etiqueta se pone al mostrarlo, así que vale también para los deseos ya guardados. Los enlaces cortos (`amzn.eu/…`) se convierten al enlace completo al guardarlos. Para cambiar la etiqueta, usa la variable `AMAZON_ASSOCIATE_TAG` (vacía = sin etiquetar). El pie de la web lleva el aviso obligatorio de afiliado.
 
+## SEO y estadísticas
+
+- La portada, cada lista (`/u/{usuario}`), `/privacidad`, `/robots.txt`, `/sitemap.xml` y `/llms.txt` se sirven desde el servidor (`lib/pages.js` sobre `lib/template.html`) con título, descripción, canónica, Open Graph, datos estructurados y el contenido en el HTML. Luego `public/app.js` toma el control.
+- Solo las listas **públicas** se indexan y salen en el sitemap; las «con enlace» llevan `noindex`; las privadas o inexistentes devuelven 404.
+- Los textos de la portada y las preguntas frecuentes viven en `public/content.js` (los usan servidor y cliente).
+- Estadísticas propias en la tabla `events`, sin cookies ni IP: visitas a portada y listas, compartidos, clics a tiendas, apuntados, deseos añadidos y altas. Cada dueño ve las de su lista; el panel completo está en `/stats`, solo para los emails de `ADMIN_EMAILS`.
+- Para saber de dónde vienen las visitas, añade `?ref=algo` a un enlace (por ejemplo `?ref=instagram`).
+
 ## Estructura
 
 | Ruta | Qué es |
