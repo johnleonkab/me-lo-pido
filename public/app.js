@@ -1,5 +1,6 @@
 // Me lo pido — cliente (sin framework)
 import { SITE, HERO, STEPS, FAQ, SANTA } from '/content.js';
+import { initMotion, booted, pageTurn } from '/motion.js';
 
 // ---------- estado y utilidades ----------
 const state = { user: null };
@@ -76,8 +77,8 @@ const VISIBILITY = {
 
 // ---------- navegación ----------
 function navigate(path) {
-  history.pushState({}, '', path);
-  render();
+  if (path === location.pathname) return;
+  return pageTurn(() => { history.pushState({}, '', path); return render(); });
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-link]');
@@ -85,7 +86,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault(); navigate(a.pathname);
   }
 });
-window.addEventListener('popstate', render);
+window.addEventListener('popstate', () => pageTurn(render));
 
 // Clic hacia una tienda desde una lámina (también con la rueda del ratón)
 for (const type of ['click', 'auxclick']) {
@@ -891,7 +892,8 @@ async function logout() {
 }
 
 // ---------- arranque ----------
+initMotion($app);
 (async () => {
   try { state.user = (await api('/api/me')).user; } catch { /* sin sesión */ }
-  render();
+  try { await render(); } finally { booted(); }
 })();

@@ -262,6 +262,23 @@ Quitar un deseo no abre un diálogo del navegador: la fila se sustituye por «¿
 ### Diálogo de acceso y toast
 Diálogo de papel de 440px con marco azul y plancha rosa de 8px, fondo de tinta azul al 55 %; botón de Google en su tema `outline`, rectangular. Toast azul con texto papel y plancha rosa de 5px, sube desde abajo en 0,5s.
 
+## Motion
+
+**La tirada.** El movimiento cuenta cómo se imprime una hoja; vive en `public/motion.js` y en el bloque «movimiento» de `styles.css`.
+
+- **Entre páginas, el rodillo:** una banda amarilla con bordes rosas (multiply) tapa la página en 400 ms, se pinta la nueva debajo (esperando a los datos, con «Imprimiendo…» si tarda) y se descubre en 640 ms con `cubic-bezier(.16,1,.3,1)`.
+- **Revelado por tipo (`data-reveal`):**
+  - `feed` (bloques de color): barrido de izquierda a derecha con `clip-path`.
+  - `ink` (titulares): el azul se imprime de un barrido y el rosa llega desregistrado y encaja.
+  - `shape` (formas): crecen.
+  - `sheet` (láminas): salen de la máquina, su imagen se enfoca y después encaja la plancha rosa.
+  - `list` (listas): suben en cascada.
+  - `rise` (texto): pasa de borroso a nítido.
+  - Escalonado de 65 ms, con un máximo de 520 ms.
+- **Re-pintados tras una acción:** no se vuelve a animar la página, solo lo nuevo (una lámina recién añadida o «Te ha tocado»).
+- **Seguridad:** sin JS todo está visible; el estado oculto solo existe con `html.motion`. Los estados ocultos dejan una franja mínima visible para que el detector de visibilidad del navegador los detecte.
+- **Movimiento reducido:** nada se desplaza; el cambio de página es un fundido breve.
+
 ## Do's and Don'ts
 
 ### Do:
