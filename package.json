@@ -1,0 +1,15 @@
+{
+  "name": "me-lo-pido",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Me lo pido: pega enlaces de tiendas, comparte tu tablero y deja que otros digan qué quieren regalarte.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "link": "node scripts/link-google.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
