@@ -384,6 +384,9 @@ function addTool(onSaved) {
     const price = h('input', { type: 'text', value: p.price || '', placeholder: '29,99 €', maxLength: 40 });
     const store = h('input', { type: 'text', value: p.store || '', placeholder: 'Tienda', maxLength: 60 });
     const note = h('input', { type: 'text', placeholder: 'Talla M, color azul… (opcional)', maxLength: 300 });
+    const image = h('input', { type: 'url', value: p.image || '', placeholder: 'https://… (opcional)', maxLength: 2000 });
+    const pic = h('div', { class: 'pic' }, cover(p.image));
+    image.addEventListener('change', () => pic.replaceChildren(cover(image.value.trim())));
     const save = h('button', { class: 'btn pink', type: 'submit' }, 'Guardar en mi lista');
     const perr = h('p', { class: 'error', role: 'alert' });
     const dform = h('form', {
@@ -392,19 +395,22 @@ function addTool(onSaved) {
         e.preventDefault(); save.disabled = true; perr.textContent = '';
         try {
           await api('/api/items', { method: 'POST', body: {
-            url: p.url, title: title.value, price: price.value, store: store.value, note: note.value, image: p.image,
+            url: p.url, title: title.value, price: price.value, store: store.value, note: note.value, image: image.value.trim() || null,
           } });
           toast('Añadido a tu lista.');
           onSaved();
         } catch (ex) { perr.textContent = ex.message; save.disabled = false; }
       },
     },
-      h('div', { class: 'pic' }, cover(p.image)),
+      pic,
       h('div', {},
-        !p.title && h('p', { class: 'hint' }, 'La tienda no nos deja leer la página: escribe tú el nombre.'),
+        (p.blocked || !p.title) && h('p', { class: 'hint' }, p.title
+          ? 'La tienda no nos deja leer la página. Hemos sacado el nombre del enlace: revísalo y, si quieres foto, pega el enlace de la imagen (clic derecho en la foto, «Copiar dirección de imagen»).'
+          : 'La tienda no nos deja leer la página: escribe tú el nombre y, si quieres, pega el enlace de la imagen.'),
         h('label', { class: 'lab' }, 'Nombre', title),
         h('div', { class: 'two' }, h('label', { class: 'lab' }, 'Precio', price), h('label', { class: 'lab' }, 'Tienda', store)),
         h('label', { class: 'lab' }, 'Nota para quien te lo regale', note),
+        !p.image && h('label', { class: 'lab' }, 'Enlace de la imagen', image),
         perr,
         h('div', { class: 'row' },
           h('button', { class: 'text-btn', type: 'button', onclick: () => draftBox.replaceChildren() }, 'Cancelar'),
