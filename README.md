@@ -1,4 +1,4 @@
-# Me lo pido
+# Me lo pidoadfsad
 
 Cada persona entra con su cuenta de Google, pega enlaces de Amazon, Decathlon, El Corte Inglés (o cualquier tienda) y obtiene su lista: **«Wishlist de {nombre}»** en `/u/{usuario}`. Sirve para cualquier ocasión, todo el año.
 
@@ -24,16 +24,16 @@ Los enlaces de amazon.es se muestran como `https://www.amazon.es/dp/{ASIN}?tag=m
 
 ## Estructura
 
-| Ruta | Qué es |
-|---|---|
-| `public/` | La web (HTML, CSS, JS). Vercel la sirve tal cual. |
-| `api/index.js` | Función de Vercel: atiende toda la API (`/api/*`). |
-| `lib/app.js` | Rutas de la API (login, wishlists, deseos, intereses). |
-| `lib/db.js` | Base de datos: Turso en producción, `data/wishlist.db` en local. |
-| `lib/google.js` | Verificación del ID token de Google. |
-| `lib/preview.js` | Lee nombre, foto y precio de un enlace de tienda. |
-| `server.js` | Servidor para desarrollo local. |
-| `vercel.json` | Reescrituras: `/api/*` → función, `/u/*` → `index.html`. |
+| Ruta             | Qué es                                                           |
+| ---------------- | ---------------------------------------------------------------- |
+| `public/`        | La web (HTML, CSS, JS). Vercel la sirve tal cual.                |
+| `api/index.js`   | Función de Vercel: atiende toda la API (`/api/*`).               |
+| `lib/app.js`     | Rutas de la API (login, wishlists, deseos, intereses).           |
+| `lib/db.js`      | Base de datos: Turso en producción, `data/wishlist.db` en local. |
+| `lib/google.js`  | Verificación del ID token de Google.                             |
+| `lib/preview.js` | Lee nombre, foto y precio de un enlace de tienda.                |
+| `server.js`      | Servidor para desarrollo local.                                  |
+| `vercel.json`    | Reescrituras: `/api/*` → función, `/u/*` → `index.html`.         |
 
 ## Desarrollo local
 
