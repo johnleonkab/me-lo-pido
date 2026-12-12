@@ -139,6 +139,7 @@ components:
 # Design System: Me lo pido
 
 <!-- impeccable:design-map -->
+
 Name: Me lo pido
 World: risograph-web-system
 Colors: primary: federal-blue #1e4fff; secondary: fluoro-pink #ff3ea5; tertiary: sunflower #ffd22a; neutral: paper #f6f0e4; secondary: pink-ink #c8106f; secondary: pink-text #e0157f (+2 more in the sidecar)
@@ -148,6 +149,7 @@ Spacing: gutter clamp(16px, 3vw, 28px), page-max 1180px, stroke 2.5px, plate-off
 Radius: none 0px, full 50%
 North Star: "La tirada risográfica"
 Rules:
+
 - The Three Inks Rule. Solo existen papel, rosa, azul, amarillo y sus mezclas por multiply.
 - The Pink Is Not Text Rule. La tinta #ff3ea5 nunca se usa como texto: los titulares y precios usan #e0157f y el texto pequeño #c8106f.
 - The Paper Floor Rule. El fondo es siempre papel con grano (`body::after`, multiply, opacidad 0,5); el aviso de paleta crema del detector se acepta porque el papel es el material del mundo.
@@ -166,6 +168,6 @@ Don't:
 - Don't usar emoji como iconos, ni nieve, rojo y verde navideños, ni píldoras rojas con emoji.
 - Don't poner antetítulos sueltos sobre los encabezados: «Wishlist de» es parte del título del tablero y no se reutiliza.
 - Don't mostrar quién se ha apuntado; el sello solo enseña el número.
-- Don't usar `confirm()` ni `alert()` del navegador.
-Components (14): Botones, Botón de texto, Lámina (signature), Sello de interesados, Plancha de lista, Selector de visibilidad, Inputs, Confirmación en línea, Botón primario, Botón rosa, Botón de línea, Input, Lámina, Toast
+- Don't usar `confirm()` ni `alert()` del navegador.  
+Components (14): Botones, Botón de texto, Lámina (signature), Sello de interesados, Plancha de lista, Selector de çvisibilidad, Inputs, Confirmación en línea, Botón primario, Botón rosa, Botón de línea, Input, Lámina, Toast  
 Full: .impeccable/design-full.md (read a section when you need its detail)
