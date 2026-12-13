@@ -43,6 +43,7 @@ Funciona con cualquier tienda pegando un enlace (no depende de un catálogo prop
 - «Quiero regalarlo»: requiere sesión; cualquiera que pueda ver la lista ve el número de interesados, nunca sus nombres. El dueño no puede apuntarse a lo suyo.
 - Login solo con Google.
 - Producción en Vercel (funciones + estáticos) con Turso como base de datos; sin framework ni paso de build: HTML, CSS y JS planos en `public/`.
+- 
 
 ## Brand Commitments
 
