@@ -1,10 +1,14 @@
-# Product 
+# Product
 
 <!-- impeccable:product-schema 1 -->
 
 ## Platform hello
 
 web
+
+![favicon](assets/favicon-mxl297ez.png)
+
+---
 
 ## Users
 
