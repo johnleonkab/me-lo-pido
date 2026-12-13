@@ -62,3 +62,38 @@ Funciona con cualquier tienda pegando un enlace (no depende de un catálogo prop
 2. La sorpresa es sagrada: nunca se revela quién se ha apuntado.
 3. Cualquier tienda vale: el enlace es la unidad, no un catálogo.
 4. Privado por defecto: nada se publica sin que su dueño lo decida.
+
+## FAQ
+
+**¿Qué es «Me lo pido»?**
+Una forma de convertir enlaces de cualquier tienda en una lista de deseos que se comparte con un enlace. Quien quiere regalar se apunta y todos ven cuánta gente hay interesada en cada cosa.
+
+**¿Con qué tiendas funciona?**
+Con cualquiera: basta con pegar el enlace. No depende de un catálogo propio.
+
+**¿Qué pasa si la tienda bloquea la lectura del enlace?**
+Algunas tiendas no dejan extraer nombre, foto y precio. En ese caso, quien añade el deseo completa los datos a mano.
+
+**¿Puedo indicar talla, color u otros detalles?**
+Sí, cada deseo admite una nota.
+
+**¿Quién puede ver mi lista?**
+Tú decides:
+- **Privada:** solo tú.
+- **Con enlace:** quien tenga el enlace; no aparece en la portada.
+- **Pública:** además aparece en la portada.
+
+**¿Necesito cuenta para ver una lista?**
+No, para ver una lista accesible no hace falta cuenta.
+
+**¿Cómo me apunto a regalar algo?**
+Con «Quiero regalarlo». Hay que entrar con Google, que es el único método de acceso.
+
+**¿Se ve quién se ha apuntado?**
+No. Cualquiera que pueda ver la lista ve cuánta gente está interesada, nunca sus nombres. Así se coordina el regalo sin estropear la sorpresa.
+
+**¿Puedo apuntarme a mis propios deseos?**
+No, el dueño de la lista no puede apuntarse a lo suyo.
+
+**¿Sirve solo para Navidad?**
+No. Sirve para cualquier ocasión (cumpleaños, bodas, Navidad…). La Navidad de 2026 es solo su estreno.
